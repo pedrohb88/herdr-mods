@@ -44,7 +44,12 @@ its own mod.
   install time from the person's installed copy: patch it, refusing cleanly
   when it no longer fits (`claude-resume/menu-patch.py`), or copy it whole
   and wrap its class (`claude-resume/header/`). Record what was replaced so
-  `--uninstall` puts it back.
+  `--uninstall` puts it back. Such a mod says so plainly, in three places:
+  a README section listing each copy (what it copies, what it adds) and
+  telling the person when to run `install.sh` again, what other mods may
+  undo it, and how to handle their own version of the copied mod; an
+  "Updating it (for agents)" section in `RECIPE.md`; and the end of
+  `install.sh`'s output.
 - **Theme colors** from `theme()`, so it follows light and dark.
 - **Say what it touches.** The README says whether the mod reaches the
   network, runs programs (`exec`, `hc`) or reads or writes files outside its

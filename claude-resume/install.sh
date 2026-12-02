@@ -330,3 +330,12 @@ if [ -s "$home/layout.error" ] && [ "$home/layout.error" -nt "$stamp" ]; then
   die "Herdr rejected the layout edit (see above)"
 fi
 say "done: sessions started from now on are recorded; restart running Claude Code sessions to pick up the hook"
+if [ "$with_header" = 1 ] || [ "$with_menu" = 1 ]; then
+  echo
+  say "note: these are copies of other mods, with an addition, built now:"
+  [ "$with_header" = 1 ] && say "  $header  = $base (your pane header) + the ↻"
+  [ "$with_menu" = 1 ] && say "  $menu    = Herdr's menu + Resume"
+  say "  They don't follow the originals by themselves: run ./install.sh again after"
+  say "  Herdr or $base updates, or after another mod's installer changes the pane"
+  say "  header or terminal menu. Edit the originals, never these copies."
+fi

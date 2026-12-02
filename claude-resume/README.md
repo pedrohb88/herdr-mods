@@ -49,6 +49,39 @@ so they show and hide on their own, without polling.
 It runs `hc` (herdr-core's CLI) and reads the session's transcript file for
 its name. It doesn't reach the network.
 
+## It copies two mods of your setup: keep them in step
+
+Herdr gives mods no way to add to another mod, so two pieces of this mod are
+**copies of mods you already use, with an addition**, built by `install.sh`
+on your machine:
+
+| Built mod | Copy of | Addition |
+|---|---|---|
+| `claude-resume-header` | the pane header your layout uses (`pane.header` in the layout: Herdr's `pane`, herdr-nvim's `herdr-nvim-header`, your own...) | the ↻, in a slot to the right of the header |
+| `claude-resume-menu` | Herdr's terminal menu (`mods/menu`) | "Resume: <name>" on top of the terminal's menu |
+
+What that means for you:
+
+- **They don't follow the originals by themselves.** When Herdr updates its
+  menu, or the header's mod updates (a Herdr release, `herdr-nvim`'s
+  installer...), the copies keep the old version until you run
+  `./install.sh` again. Run it after updating Herdr or the header's mod.
+- **Other installers may undo it.** A mod whose installer sets the layout's
+  pane header or `"terminal_menu"` (for example herdr-nvim's) replaces ours:
+  the ↻ or the menu item goes away until you run `./install.sh` again,
+  after theirs.
+- **Your own versions win.** The script never replaces a terminal menu of
+  yours: with `"terminal_menu"` set to your own mod it leaves it, and you
+  add the item yourself, either by running
+  `python3 menu-patch.py <your menu>/main.js /tmp/menu.js` and keeping the
+  result, or by copying `claudeResumeItem` and the `claude.resume` branch
+  from `menu-patch.py` into your menu. A header of your own is wrapped like
+  any other; if you edit it later, run `./install.sh` again so the copy
+  takes your change. Edit the original, never `claude-resume-header` or
+  `claude-resume-menu`: they are rebuilt on every install.
+- **If something looks off**, `./install.sh --uninstall` puts the layout's
+  original header and menu back; then you can install again.
+
 ## Requirements
 
 - The Herdr desktop app on Linux or macOS, with `hc` on the `PATH` (Herdr

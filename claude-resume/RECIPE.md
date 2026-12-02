@@ -111,6 +111,28 @@ The floating block, used only when the layout has no pane header:
   with `async: true`, SessionEnd) running `<bin>/herdr-claude-session
   2>/dev/null || true`.
 
+## Updating it (for agents)
+
+Two installed mods are copies of other mods with an addition, rebuilt by
+`install.sh`: `claude-resume-header` (the layout's pane header, wrapped; it
+records the original in its header props under `claude-resume`) and
+`claude-resume-menu` (Herdr's `mods/menu`, patched by `menu-patch.py`).
+
+- Asked to update this mod, or after Herdr or the wrapped header's mod
+  updated: run `./install.sh` again. Never edit the two built mods in place;
+  they're rebuilt on every install.
+- Asked to change the header or the menu itself: change the original (or the
+  person's own copy of it), then run `./install.sh`.
+- Before installing another mod that sets the layout's pane header or
+  `"terminal_menu"`, tell the person it will replace these, and run this
+  `install.sh` again after it. If both must change the same header, the
+  last one installed wraps the other: install this one last.
+- The person's own terminal menu (`"terminal_menu"` naming their mod) is
+  left alone: offer to add the item to it with `menu-patch.py`, or by hand.
+- When the patch refuses (Herdr's menu changed), the install says so and the
+  layout keeps Herdr's menu: update `menu-patch.py` to the new menu's code,
+  keeping the same item and branch.
+
 ## Watch out
 
 - A mod can't import another mod's files, nor reach them through a symlink
