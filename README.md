@@ -9,10 +9,11 @@ brief an agent can rebuild it from).
 | [tasks-notes](tasks-notes) | A tasks and notes panel in the left sidebar, under Agents, kept in one JSON file. |
 | [claude-resume](claude-resume) | Ties each terminal to its last Claude Code session and shows when one is there to resume: a small ↻ in the pane header, a Resume item in the right-click menu, and `claude-resume`. |
 | [agent-space](agent-space) | A dialog (`ctrl-alt-n`) that opens a git worktree or folder as a new space with an agent on top and a shell below. |
+| [terminals-panel](terminals-panel) | A Terminals panel in the side panel, next to Files and Changes: two terminals that stay the same in every space. |
 
-| tasks-notes | claude-resume | agent-space |
-|---|---|---|
-| ![tasks-notes](tasks-notes/preview.png) | ![claude-resume](claude-resume/preview.png) | ![agent-space](agent-space/preview.png) |
+| tasks-notes | claude-resume | agent-space | terminals-panel |
+|---|---|---|---|
+| ![tasks-notes](tasks-notes/preview.png) | ![claude-resume](claude-resume/preview.png) | ![agent-space](agent-space/preview.png) | ![terminals-panel](terminals-panel/preview.png) |
 
 ## Install a mod
 
