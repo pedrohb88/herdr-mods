@@ -1,4 +1,4 @@
-# herdr-notes: design and plan
+# tasks-notes: design and plan
 
 A tasks and notes panel for the Herdr desktop app, in the left sidebar
 under Agents: a mouse-and-keyboard alternative to a text file kept open in
@@ -40,7 +40,7 @@ Written on 2026-11-10, before the first build.
 - Saves on every change; a note's body saves 600 ms after the last keystroke
   and when leaving the note.
 - Deleting asks for confirmation inline.
-- Global key `ctrl-shift-y` shows or hides the panel (`layout.toggle:herdr-notes`).
+- Global key `ctrl-shift-y` shows or hides the panel (`layout.toggle:tasks-notes`).
 - The open tab and collapsed sections live in the mod's `localStorage`.
 
 ## File format
@@ -94,9 +94,9 @@ occasional.
 
 ## Plan
 
-1. Mod `herdr-notes` (`mods/herdr-notes/main.js`, `model.js`, `mod.json`): data,
+1. Mod `tasks-notes` (`mods/tasks-notes/main.js`, `model.js`, `mod.json`): data,
    persistence, Tasks tab, Notes tab, keyboard.
-2. `install.sh`: copies the mod to `~/.config/herdr-app/mods/herdr-notes`, runs
+2. `install.sh`: copies the mod to `~/.config/herdr-app/mods/tasks-notes`, runs
    `herdr-app check`, places the block in the personal layout (under
    `agents` in `sidebar-lists`) and adds the key if it is free.
    `--uninstall` undoes it.

@@ -6,13 +6,13 @@ brief an agent can rebuild it from).
 
 | Mod | What it does |
 |---|---|
-| [herdr-notes](herdr-notes) | A tasks and notes panel in the left sidebar, under Agents, kept in one JSON file. |
+| [tasks-notes](tasks-notes) | A tasks and notes panel in the left sidebar, under Agents, kept in one JSON file. |
 | [claude-resume](claude-resume) | Remembers the last Claude Code session of each terminal and offers to resume it from a small icon over the tab area. |
 | [agent-space](agent-space) | A dialog (`ctrl-alt-n`) that opens a git worktree or folder as a new space with an agent on top and a shell below. |
 
-| herdr-notes | claude-resume | agent-space |
+| tasks-notes | claude-resume | agent-space |
 |---|---|---|
-| ![herdr-notes](herdr-notes/preview.png) | ![claude-resume](claude-resume/preview.png) | ![agent-space](agent-space/preview.png) |
+| ![tasks-notes](tasks-notes/preview.png) | ![claude-resume](claude-resume/preview.png) | ![agent-space](agent-space/preview.png) |
 
 ## Install a mod
 

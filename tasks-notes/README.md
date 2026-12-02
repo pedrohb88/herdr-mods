@@ -1,9 +1,9 @@
-# herdr-notes
+# tasks-notes
 
 A tasks and notes panel for the [Herdr](https://herdr.dev) desktop app, in the
 left sidebar under Agents.
 
-![herdr-notes](preview.png)
+![tasks-notes](preview.png)
 
 - **Tasks:** Todo, Doing and Done, stacked and collapsible. Drag a task to
   another section to change its status, or within one to reorder it.
@@ -11,6 +11,9 @@ left sidebar under Agents.
 - **Your data, in one file:** `~/.herdr-notes/data.json` by default, saved on
   every change. Edit it outside (by hand, a script, an agent) and the panel
   picks the change up; its own pending changes are merged on top.
+
+Formerly `herdr-notes`: `install.sh` turns an install of that name into
+this one in place, keeping its spot, its key and the data file.
 
 The mod reads and writes only its data file (and creates its folder with
 `mkdir -p`). It doesn't reach the network.
@@ -27,10 +30,10 @@ The mod reads and writes only its data file (and creates its folder with
 
 **With an agent (the Herdr way).** In Herdr, ask your coding agent:
 
-> Add the Herdr mod from https://github.com/pedrohb88/herdr-mods/tree/main/herdr-notes,
+> Add the Herdr mod from https://github.com/pedrohb88/herdr-mods/tree/main/tasks-notes,
 > following its RECIPE.md.
 
-It copies `mods/herdr-notes`, merges `keys.json` into yours and puts the panel
+It copies `mods/tasks-notes`, merges `keys.json` into yours and puts the panel
 in your layout, following Herdr's own guide.
 
 **With the script.** With the Herdr app open, on a personal layout (Herdr's
@@ -39,12 +42,12 @@ then switch to the copy):
 
 ```sh
 git clone https://github.com/pedrohb88/herdr-mods
-cd herdr-mods/herdr-notes
+cd herdr-mods/tasks-notes
 ./install.sh              # install or upgrade
 ./install.sh --uninstall  # remove the panel, the key and the mod (data stays)
 ```
 
-It copies the mod to `~/.config/herdr-app/mods/herdr-notes`, checks it with
+It copies the mod to `~/.config/herdr-app/mods/tasks-notes`, checks it with
 `herdr-app check`, adds the panel under Agents in the layout on screen and
 binds `ctrl-shift-y` to show or hide it (only if the key is free).
 `--uninstall` takes the panel out of every layout.
@@ -57,7 +60,7 @@ default shortcuts from later Herdr releases are no longer added to it.
 Give the panel's block a `file` prop in your layout (`~` is your home):
 
 ```json
-{ "type": "block", "id": "herdr-notes", "content": { "mod": "herdr-notes", "props": { "file": "~/Sync/tasks.json" } } }
+{ "type": "block", "id": "tasks-notes", "content": { "mod": "tasks-notes", "props": { "file": "~/Sync/tasks.json" } } }
 ```
 
 The panel watches the file's folder, so prefer a folder of its own over a
@@ -89,7 +92,7 @@ large one. Files over 1 MiB can't be read.
 
 ```sh
 npm test                                       # from the repo root
-herdr-app check herdr-notes/mods/herdr-notes   # load the mod once and report problems
+herdr-app check tasks-notes/mods/tasks-notes   # load the mod once and report problems
 ```
 
 Design and decisions: [docs/design.md](docs/design.md).

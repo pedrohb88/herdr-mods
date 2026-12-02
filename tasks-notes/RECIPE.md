@@ -1,11 +1,11 @@
-# herdr-notes
+# tasks-notes
 
 A tasks and notes panel in the left sidebar, under the Agents list. Two tabs:
 Tasks, with Todo, Doing and Done sections you drag tasks between, and Notes,
 a searchable list of plain-text notes that open in place. Everything lives in
 one JSON file that other tools can edit too.
 
-![herdr-notes](preview.png)
+![tasks-notes](preview.png)
 
 ## What you see
 
@@ -52,24 +52,24 @@ Top to bottom, in a block about 1.2 weights tall (min 140px) under Agents:
   leaving; a note left empty is deleted.
 - The open tab and which sections are collapsed persist in the mod's
   `localStorage`.
-- `ctrl-shift-y` (global) shows or hides the block: `layout.toggle:herdr-notes`.
+- `ctrl-shift-y` (global) shows or hides the block: `layout.toggle:tasks-notes`.
 
 ## Built from
 
-- Layout: one block `{"type": "block", "id": "herdr-notes", "size":
-  {"weight": 1.2}, "min": 140, "content": {"mod": "herdr-notes"}}` inserted
+- Layout: one block `{"type": "block", "id": "tasks-notes", "size":
+  {"weight": 1.2}, "min": 140, "content": {"mod": "tasks-notes"}}` inserted
   right after the `agents` block, in the same parent (after the `stack`, if
   `agents` is in one). Optional prop `file`: the data file (`~` expands to
   `home()`), default `~/.herdr-notes/data.json`.
-- `mods/herdr-notes/mod.json`: `{ "place": "none", "title": "Notes", "focusable": true }`.
-- `mods/herdr-notes/model.js`: the data and pure changes (`addTask`, `moveTask`,
+- `mods/tasks-notes/mod.json`: `{ "place": "none", "title": "Notes", "focusable": true }`.
+- `mods/tasks-notes/model.js`: the data and pure changes (`addTask`, `moveTask`,
   `shiftStatus`, `reorder`, `toggleDone`, `updateNote`, ...), each finding its
   target by id; `parse` keeps unknown fields. Unit tests in `test/`.
-- `mods/herdr-notes/main.js`: the view. From `herdr`: `home`, `props`,
+- `mods/tasks-notes/main.js`: the view. From `herdr`: `home`, `props`,
   `readTextFile`, `writeTextFile(path, text, expected)`, `watchFolder`,
   `exec("mkdir", ["-p", dir])`, `theme`, `notify`. From `gpui-base`:
   `Input`/`InputState`, `Textarea`/`TextareaState`, `v_flex`, `h_flex`.
-- `keys.json`: `{"global": {"ctrl-shift-y": "layout.toggle:herdr-notes"}}`.
+- `keys.json`: `{"global": {"ctrl-shift-y": "layout.toggle:tasks-notes"}}`.
 - File format: `{"version": 1, "tasks": [{id, text, status, created,
   updated}], "notes": [{id, title, body, created, updated}]}`; task order
   within a status is array order.
@@ -102,7 +102,7 @@ Top to bottom, in a block about 1.2 weights tall (min 140px) under Agents:
 
 ## Done when
 
-- `herdr-app check mods/herdr-notes` passes and `npm test` passes.
+- `herdr-app check mods/tasks-notes` passes and `npm test` passes.
 - The panel shows under Agents; `ctrl-shift-y` hides and shows it.
 - Adding, editing, dragging between sections and deleting a task changes
   the JSON file at once.
