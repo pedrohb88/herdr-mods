@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs herdr-notes into the Herdr desktop app (Linux and macOS).
+# Installs tasks-notes into the Herdr desktop app (Linux and macOS).
 #
 #   ./install.sh               copy the mod, add the panel to the layout on
 #                              screen (under Agents) and bind ctrl-shift-y
@@ -20,13 +20,13 @@ esac
 
 here=$(cd "$(dirname "$0")" && pwd)
 home=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
-mod=herdr-notes
-block='{"type": "block", "id": "herdr-notes", "size": {"weight": 1.2}, "min": 140, "content": {"mod": "herdr-notes"}}'
+mod=tasks-notes
+block='{"type": "block", "id": "tasks-notes", "size": {"weight": 1.2}, "min": 140, "content": {"mod": "tasks-notes"}}'
 key=ctrl-shift-y
-action="layout.toggle:herdr-notes"
+action="layout.toggle:tasks-notes"
 
-die() { echo "herdr-notes: $*" >&2; exit 1; }
-say() { echo "herdr-notes: $*"; }
+die() { echo "tasks-notes: $*" >&2; exit 1; }
+say() { echo "tasks-notes: $*"; }
 
 command -v herdr-app >/dev/null || die "herdr-app is not on PATH"
 python3 -c 'import json' 2>/dev/null || die "python3 is needed to edit the layout and keys files"
@@ -34,21 +34,22 @@ herdr-app status >/dev/null 2>&1 || die "open the Herdr app first"
 
 # Ours: installed by this script, or by an agent from this repo.
 ours() {
-  [ -f "$1/.herdr-notes" ] || head -n 1 "$1/main.js" 2>/dev/null | grep -q '^// herdr-notes:'
+  [ -f "$1/.tasks-notes" ] || head -n 1 "$1/main.js" 2>/dev/null | grep -q '^// tasks-notes:'
 }
 
 # Edits a JSON file with a Python snippet that gets `d` and the arguments.
 edit_json() {
   local file=$1 code=$2; shift 2
   python3 -I - "$file" "$code" "$@" <<'EOF'
-import json, sys
+import json, os, sys
 path, code, args = sys.argv[1], sys.argv[2], sys.argv[3:]
-with open(path) as f:
+path = os.path.realpath(path)  # a symlinked file (dotfiles) stays a symlink
+with open(path, encoding="utf-8") as f:
     d = json.load(f)
 env = {"d": d, "args": args, "changed": False, "json": json}
 exec(code, env)
 if env["changed"]:
-    with open(path + ".tmp", "w") as f:
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
         json.dump(env["d"], f, indent=2, ensure_ascii=False)
         f.write("\n")
     import os
@@ -60,7 +61,7 @@ EOF
 tree='
 root = d.get("root", d)
 def ours(n):
-    return n.get("id") == "herdr-notes" and (n.get("content") or {}).get("mod") == "herdr-notes"
+    return n.get("id") == "tasks-notes" and (n.get("content") or {}).get("mod") == "tasks-notes"
 def path_to(n, i, up=()):
     if n.get("id") == i:
         return up + (n,)
@@ -105,7 +106,7 @@ result = "unbound" if changed else "not ours, left alone"
     rm -rf "${home:?}/mods/$mod"
     say "mod removed"
   else
-    say "$home/mods/$mod is not herdr-notes; left alone"
+    say "$home/mods/$mod is not tasks-notes; left alone"
   fi
   say "uninstalled (your data file stays: ~/.herdr-notes/data.json, or the block's \"file\" prop)"
   exit 0
@@ -118,12 +119,12 @@ layout_file=$home/layouts/$layout.json
 
 # 1. The mod, checked before anything else changes.
 [ ! -e "$home/mods/$mod" ] || ours "$home/mods/$mod" ||
-  die "$home/mods/$mod exists and is not herdr-notes; move it away first"
+  die "$home/mods/$mod exists and is not tasks-notes; move it away first"
 stage=$home/mods/.$mod.new
 rm -rf "$stage"
 mkdir -p "$stage/$mod"
 cp "$here/mods/$mod/main.js" "$here/mods/$mod/model.js" "$here/mods/$mod/mod.json" "$stage/$mod/"
-echo "Installed by herdr-notes/install.sh" > "$stage/$mod/.herdr-notes"
+echo "Installed by tasks-notes/install.sh" > "$stage/$mod/.tasks-notes"
 herdr-app check "$stage/$mod" || { rm -rf "$stage"; die "herdr-app check failed; nothing changed"; }
 rm -rf "${home:?}/mods/$mod"
 mv "$stage/$mod" "$home/mods/$mod"
@@ -131,13 +132,52 @@ rmdir "$stage"
 say "mod installed in $home/mods/$mod"
 
 stamp=$(mktemp)
-trap 'rm -f "$stamp"' EXIT
+backup=$(mktemp -d)
+cp "$layout_file" "$backup/layout.json"
+[ ! -f "$home/keys.json" ] || cp "$home/keys.json" "$backup/keys.json"
+trap 'rm -rf "$stamp" "$backup"' EXIT
+
+# 1b. This mod was called herdr-notes: an install of that name becomes this
+#     one in place (same spot and size in every layout, same key), and its
+#     folder goes. The data file doesn't move.
+old=herdr-notes
+if [ -f "$home/mods/$old/.$old" ] || head -n 1 "$home/mods/$old/main.js" 2>/dev/null | grep -q "^// $old:"; then
+  for f in "$home"/layouts/*.json; do
+    [ -f "$f" ] || continue
+    r=$(edit_json "$f" "$tree"'
+def walk(n):
+    global changed
+    if n.get("id") == args[0] and (n.get("content") or {}).get("mod") == args[0]:
+        n["id"] = args[1]
+        n["content"]["mod"] = args[1]
+        changed = True
+    for c in n.get("children", []):
+        walk(c)
+walk(root)
+result = "renamed" if changed else ""
+' "$old" "$mod")
+    [ -z "$r" ] || say "layout $(basename "$f" .json): herdr-notes panel is now tasks-notes"
+  done
+  if [ -f "$home/keys.json" ]; then
+    r=$(edit_json "$home/keys.json" '
+g = d.get("global", {})
+for k, v in list(g.items()):
+    if v == args[0]:
+        g[k] = args[1]
+        changed = True
+result = "moved" if changed else ""
+' "layout.toggle:$old" "$action")
+    [ -z "$r" ] || say "key: now shows/hides tasks-notes"
+  fi
+  rm -rf "${home:?}/mods/$old"
+  say "old herdr-notes mod removed (your data stays where it was)"
+fi
 
 # 2. The panel, under Agents (after the stack Agents sits in, if any, so it
 #    doesn't become a hidden tab).
 r=$(edit_json "$layout_file" "$tree"'
 block = json.loads(args[0])
-mine = path_to(root, "herdr-notes")
+mine = path_to(root, "tasks-notes")
 if mine:
     result = "already there" if ours(mine[-1]) else "CLASH"
 else:
@@ -154,7 +194,7 @@ else:
         result = "added under Agents"
 ' "$block")
 case $r in
-  CLASH) die "the mod is installed, but layout $layout has a block with id herdr-notes showing something else; rename that block and run this again" ;;
+  CLASH) die "the mod is installed, but layout $layout has a block with id tasks-notes showing something else; rename that block and run this again" ;;
   NO_AGENTS) die "the mod is installed, but layout $layout has no agents block to put the panel under. Add this block where you want it in $layout_file:
   $block" ;;
 esac
@@ -169,10 +209,15 @@ else
   r=$(edit_json "$keys" '
 g = d.setdefault("global", {})
 k, a = args
-if g.get(k) == a:
+# A key bound in a more specific section (terminal, layout:<name>, mod:<name>)
+# wins over global there, so it counts as taken too.
+other = [s + ": " + str(v[k]) for s, v in d.items() if s != "global" and isinstance(v, dict) and k in v]
+if g.get(k) == a and not other:
     result = "already bound"
-elif k in g:
+elif k in g and g.get(k) != a:
     result = "taken by " + str(g[k]) + "; left alone (bind " + a + " yourself)"
+elif other:
+    result = "taken in " + "; ".join(other) + "; left alone (bind " + a + " yourself)"
 else:
     g[k] = a
     changed = True
@@ -186,7 +231,9 @@ sleep 1
 for f in "$home/layout.error" "$home/keys.error"; do
   if [ -s "$f" ] && [ "$f" -nt "$stamp" ]; then
     cat "$f" >&2
-    die "Herdr rejected an edit (see above)"
+    cp "$backup/layout.json" "$layout_file"
+    [ ! -f "$backup/keys.json" ] || cp "$backup/keys.json" "$home/keys.json"
+    die "Herdr rejected an edit (see above); the layout and keys files were put back as they were"
   fi
 done
 say "done"

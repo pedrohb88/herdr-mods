@@ -1,4 +1,4 @@
-// herdr-notes: a tasks and notes panel for the sidebar.
+// tasks-notes: a tasks and notes panel for the sidebar.
 //
 // Two tabs. Tasks: Todo, Doing and Done stacked, each collapsible; drag a
 // task to another section to change its status. Notes: a searchable list;
@@ -11,7 +11,7 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, Input, InputState, Textarea, TextareaState } from "gpui-base";
-import { home, props, readTextFile, writeTextFile, watchFolder, exec, theme, notify } from "herdr";
+import { home, props, readTextFile, writeTextFile, watchFolder, exec, theme, notify, checking } from "herdr";
 import * as M from "./model.js";
 
 // The block's props can pick another file: { "file": "~/somewhere/tasks.json" }.
@@ -25,10 +25,10 @@ const NOTE_SAVE_MS = 600;
 const NARROW = 140; // below this (the sidebar's rail), the panel draws nothing
 
 const stored = (key, fallback) => {
-  try { const v = localStorage.getItem(`herdr-notes.${key}`); return v === null ? fallback : JSON.parse(v); } catch { return fallback; }
+  try { const v = localStorage.getItem(`tasks-notes.${key}`); return v === null ? fallback : JSON.parse(v); } catch { return fallback; }
 };
 const store = (key, value) => {
-  try { localStorage.setItem(`herdr-notes.${key}`, JSON.stringify(value)); } catch {}
+  try { localStorage.setItem(`tasks-notes.${key}`, JSON.stringify(value)); } catch {}
 };
 
 export default class Notes extends View {
@@ -66,7 +66,8 @@ export default class Notes extends View {
     this.handle = cx.focus_handle();
 
     cx.spawn(async (cx) => {
-      await exec("mkdir", ["-p", this.dir]).catch(() => null);
+      // `herdr-app check` (run by install.sh) runs this for real: no folder then.
+      if (!checking()) await exec("mkdir", ["-p", this.dir]).catch(() => null);
       await this.reload(cx);
       this.watch(cx);
     });
@@ -109,7 +110,7 @@ export default class Notes extends View {
   // flight queue up and go in the next one.
   change(op, cx) {
     if (this.broken) {
-      notify({ title: "herdr-notes", body: "Not saved: the data file can't be read. See the panel.", level: "warning" });
+      notify({ title: "tasks-notes", body: "Not saved: the data file can't be read. See the panel.", level: "warning" });
       return;
     }
     this.data = M.apply(this.data, op);
@@ -124,7 +125,7 @@ export default class Notes extends View {
           await this.persist(ops);
         }
       } catch (e) {
-        notify({ title: "herdr-notes", body: `Could not save: ${e?.message ?? e}`, level: "error" });
+        notify({ title: "tasks-notes", body: `Could not save: ${e?.message ?? e}`, level: "error" });
       } finally {
         this.flushing = false;
         cx.notify();
@@ -384,7 +385,7 @@ export default class Notes extends View {
 
   render(cx) {
     const t = theme();
-    const root = v_flex().id("herdr-notes").size_full().min_h(0).bg(t.background).text_color(t.foreground).text_size(12.5)
+    const root = v_flex().id("tasks-notes").size_full().min_h(0).bg(t.background).text_color(t.foreground).text_size(12.5)
       .track_focus(this.handle)
       .on_key_down((e, cx) => this.onKey(e, cx))
       .on_mouse_up("left", (_e, cx) => { if (this.press) this.finishDrag(cx); })

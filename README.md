@@ -1,98 +1,54 @@
-# herdr-notes
+# herdr-mods
 
-A tasks and notes panel for the [Herdr](https://herdr.dev) desktop app, in the
-left sidebar under Agents.
+Mods for the [Herdr](https://herdr.dev) desktop app. Each folder is one mod,
+self-contained: its code, an install script, a README and a `RECIPE.md` (the
+brief an agent can rebuild it from).
 
-![herdr-notes](preview.png)
+| Mod | What it does |
+|---|---|
+| [tasks-notes](tasks-notes) | A tasks and notes panel in the left sidebar, under Agents, kept in one JSON file. |
+| [claude-resume](claude-resume) | Ties each terminal to its last Claude Code session and shows when one is there to resume: a small ↻ in the pane header, a Resume item in the right-click menu, and `claude-resume`. |
+| [agent-space](agent-space) | A dialog (`ctrl-alt-n`) that opens a git worktree or folder as a new space with an agent on top and a shell below. |
 
-- **Tasks:** Todo, Doing and Done, stacked and collapsible. Drag a task to
-  another section to change its status, or within one to reorder it.
-- **Notes:** a searchable list of notes; a note opens in place for editing.
-- **Your data, in one file:** `~/.herdr-notes/data.json` by default, saved on
-  every change. Edit it outside (by hand, a script, an agent) and the panel
-  picks the change up; its own pending changes are merged on top.
+| tasks-notes | claude-resume | agent-space |
+|---|---|---|
+| ![tasks-notes](tasks-notes/preview.png) | ![claude-resume](claude-resume/preview.png) | ![agent-space](agent-space/preview.png) |
 
-The mod reads and writes only its data file (and creates its folder with
-`mkdir -p`). It doesn't reach the network.
-
-## Requirements
-
-- The Herdr desktop app (tested with `herdr-app` 0.1.15) on Linux or macOS.
-  Windows is untested: there the data file's folder must exist beforehand,
-  and `install.sh` doesn't run.
-- For `install.sh`: `bash`, `herdr-app` on the `PATH` and `python3` (on
-  macOS, from the Xcode Command Line Tools or Homebrew).
-
-## Install
+## Install a mod
 
 **With an agent (the Herdr way).** In Herdr, ask your coding agent:
 
-> Add the Herdr mod from https://github.com/pedrohb88/herdr-notes, following
-> its RECIPE.md.
+> Add the Herdr mod from https://github.com/pedrohb88/herdr-mods/tree/main/claude-resume,
+> following its RECIPE.md.
 
-It copies `mods/herdr-notes`, merges `keys.json` into yours and puts the panel
-in your layout, following Herdr's own guide.
-
-**With the script.** With the Herdr app open, on a personal layout (Herdr's
-own layouts can't be edited: duplicate one first from the command palette,
-then switch to the copy):
+**With the script.** With the Herdr app open:
 
 ```sh
-git clone https://github.com/pedrohb88/herdr-notes
-cd herdr-notes
+git clone https://github.com/pedrohb88/herdr-mods
+cd herdr-mods/claude-resume
 ./install.sh              # install or upgrade
-./install.sh --uninstall  # remove the panel, the key and the mod (data stays)
+./install.sh --uninstall  # remove it
 ```
 
-It copies the mod to `~/.config/herdr-app/mods/herdr-notes`, checks it with
-`herdr-app check`, adds the panel under Agents in the layout on screen and
-binds `ctrl-shift-y` to show or hide it (only if the key is free).
-`--uninstall` takes the panel out of every layout.
+Mods that add a panel or a floating block need a personal layout on screen:
+Herdr's own layouts (`main`, `terminals`, `win98`) can't be edited, so
+duplicate one first (Command palette → Duplicate layout) and switch to it.
+Each mod's README says what its script changes.
 
-Either way, note that Herdr treats an edited `keys.json` as yours: new
-default shortcuts from later Herdr releases are no longer added to it.
+## Requirements
 
-## Another data file
-
-Give the panel's block a `file` prop in your layout (`~` is your home):
-
-```json
-{ "type": "block", "id": "herdr-notes", "content": { "mod": "herdr-notes", "props": { "file": "~/Sync/tasks.json" } } }
-```
-
-The panel watches the file's folder, so prefer a folder of its own over a
-large one. Files over 1 MiB can't be read.
-
-## Keys
-
-`ctrl-shift-y` shows or hides the panel. With the panel focused (click it):
-
-| Tasks | |
-|---|---|
-| ↑ / ↓ | select |
-| Enter or F2 / double-click | edit (Enter saves, Esc cancels) |
-| Shift+← / Shift+→ | previous / next status |
-| Shift+↑ / Shift+↓ | move up / down |
-| Space or the checkbox | Done (in Done: back to Todo) |
-| n | new task |
-| Delete or Backspace | delete (Enter confirms) |
-
-| Notes | |
-|---|---|
-| / | search (Enter opens the first match) |
-| ↑ / ↓, Enter | select, open |
-| n | new note |
-| Delete or Backspace | delete (Enter confirms) |
-| Esc or the ← button | back to the list |
+The Herdr desktop app on Linux or macOS (Windows is untested), and for the
+install scripts `bash`, `python3` and `herdr-app` on the `PATH`. Some mods
+need more (`jq`, Claude Code); their READMEs say so.
 
 ## Development
 
 ```sh
-npm test                           # model.js unit tests (node:test)
-herdr-app check mods/herdr-notes   # load the mod once and report problems
+npm test                                  # every mod's unit tests (node:test)
+herdr-app check <mod>/mods/<mod>          # load a mod once and report problems
 ```
 
-Design and decisions: [docs/design.md](docs/design.md).
+Adding or changing a mod: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

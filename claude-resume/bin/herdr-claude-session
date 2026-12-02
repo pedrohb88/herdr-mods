@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# herdr-claude-session: a Claude Code hook (SessionStart, Stop, SessionEnd)
+# that records, on the Herdr terminal it runs in, which Claude Code session
+# ran there last. It writes three herdr-core labels on the terminal:
+#
+#   claude.session   the session id
+#   claude.cwd       the folder the session belongs to
+#   claude.title     the session's name (its /rename name, else the one
+#                    Claude Code gave it), empty until it has one
+#
+# `claude-resume` and the claude-resume mod read them. Outside Herdr, and for
+# non-interactive runs (`claude -p`), it does nothing. It never fails the
+# session: any error just leaves the labels as they were.
+
+[ -n "$HC_TERMINAL_ID" ] || exit 0              # not in a Herdr terminal
+[ "$CLAUDE_CODE_ENTRYPOINT" = "cli" ] || exit 0 # interactive sessions only
+command -v jq >/dev/null || exit 0
+hc=$(command -v hc || echo "$HOME/.local/bin/hc")
+[ -x "$hc" ] || exit 0
+
+input=$(cat)
+id=$(jq -r '.session_id // empty' <<<"$input")
+[ -n "$id" ] || exit 0
+cwd=$(jq -r '.cwd // empty' <<<"$input")
+event=$(jq -r '.hook_event_name // empty' <<<"$input")
+transcript=$(jq -r '.transcript_path // empty' <<<"$input")
+
+info=$("$hc" get "$HC_TERMINAL_ID" --json 2>/dev/null) || exit 0
+labels=("claude.session=$id" "claude.cwd=${cwd:-$PWD}")
+
+# The session's name, from the transcript: a /rename name wins over the
+# automatic one. A resumed session has its name from the start; a new one
+# gets it after its first turn (the Stop hook), else from the terminal title.
+title=""
+if [ -f "$transcript" ]; then
+  title=$(grep -E '"type":"custom-title"' "$transcript" | tail -n 1 | jq -r '.customTitle // empty' 2>/dev/null)
+  [ -n "$title" ] || title=$(grep -E '"type":"ai-title"' "$transcript" | tail -n 1 | jq -r '.aiTitle // empty' 2>/dev/null)
+fi
+if [ -z "$title" ] && [ "$event" != "SessionStart" ]; then
+  title=$(jq -r '.title // empty' <<<"$info")
+fi
+
+if [ -n "$title" ]; then
+  labels+=("claude.title=$title")
+else
+  # A new session with no name yet: drop the previous session's.
+  previous=$(jq -r '.labels["claude.session"] // empty' <<<"$info")
+  [ "$previous" = "$id" ] || labels+=("claude.title=")
+fi
+
+"$hc" label "$HC_TERMINAL_ID" "${labels[@]}" >/dev/null 2>&1
+
+exit 0
