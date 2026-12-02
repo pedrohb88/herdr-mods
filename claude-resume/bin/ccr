@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# ccr: resume the last Claude Code session of this Herdr terminal.
+# The session is recorded on the terminal by the herdr-claude-session hook.
+#
+#   ccr          resume it (from the folder it belongs to)
+#   ccr -s       show which it is, without resuming
+#   ccr -l       list the last session of every terminal
+#   ccr <args>   more arguments go to claude
+set -uo pipefail
+
+hc=$(command -v hc || echo "$HOME/.local/bin/hc")
+[ -x "$hc" ] || { echo "ccr: hc (herdr-core) not found" >&2; exit 1; }
+command -v jq >/dev/null || { echo "ccr: jq is needed" >&2; exit 1; }
+
+if [ "${1:-}" = "-l" ]; then
+  for t in $("$hc" ls --json | jq -r '.terminals[].address'); do
+    "$hc" get "$t" --json | jq -r '
+      select(.labels["claude.session"])
+      | [.address, (.labels.where // .name // "-"), (.labels["claude.title"] // "(unnamed)"), .labels["claude.session"]]
+      | @tsv'
+  done | column -t -s $'\t'
+  exit
+fi
+
+[ -n "${HC_TERMINAL_ID:-}" ] || { echo "ccr: not a Herdr terminal (no HC_TERMINAL_ID)" >&2; exit 1; }
+info=$("$hc" get "$HC_TERMINAL_ID" --json) || exit 1
+id=$(jq -r '.labels["claude.session"] // empty' <<<"$info")
+dir=$(jq -r '.labels["claude.cwd"] // empty' <<<"$info")
+title=$(jq -r '.labels["claude.title"] // empty' <<<"$info")
+
+[ -n "$id" ] || { echo "ccr: no Claude Code session recorded on this terminal ($HC_TERMINAL_ID)" >&2; exit 1; }
+
+echo "Last session on this terminal ($HC_TERMINAL_ID): ${title:-(unnamed)}"
+echo "  id:     $id"
+echo "  folder: ${dir:-?}"
+[ "${1:-}" = "-s" ] && exit 0
+
+# A session belongs to the folder it was started in: `claude --resume <id>`
+# finds it only from there. This runs in its own process, so your shell
+# stays where it was once Claude exits.
+if [ -n "$dir" ]; then cd "$dir" || exit 1; fi
+exec claude --resume "$id" "$@"
