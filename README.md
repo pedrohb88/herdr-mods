@@ -7,7 +7,7 @@ brief an agent can rebuild it from).
 | Mod | What it does |
 |---|---|
 | [tasks-notes](tasks-notes) | A tasks and notes panel in the left sidebar, under Agents, kept in one JSON file. |
-| [claude-resume](claude-resume) | Ties each terminal to its last Claude Code session: back by itself after a reboot, and a Resume item in the right-click menu after quitting. |
+| [claude-resume](claude-resume) | Ties each terminal to its last Claude Code session and shows when one is there to resume: a small ↻ over the tabs, a Resume item in the right-click menu, and `ccr`. |
 | [agent-space](agent-space) | A dialog (`ctrl-alt-n`) that opens a git worktree or folder as a new space with an agent on top and a shell below. |
 
 | tasks-notes | claude-resume | agent-space |

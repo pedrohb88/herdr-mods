@@ -1,24 +1,23 @@
 # claude-resume
 
 Keeps each [Herdr](https://herdr.dev) terminal tied to the last Claude Code
-session that ran in it, so the right session comes back the next day, even
-with several sessions in the same folder.
+session that ran in it, and shows when one is there to resume, so you pick
+up the right session the next day, even with several in the same folder.
+Resuming is always your call: nothing reopens by itself.
 
 ![claude-resume](preview.png)
 
-- **After a reboot, it comes back by itself.** Herdr already keeps your
-  terminals when its window closes; when the computer shuts down, it brings
-  each terminal back with a fresh shell. With this mod, a terminal that was
-  running Claude Code comes back running that same session
-  (`claude --resume <id>`, in its folder).
-- **After you quit Claude Code on purpose**, nothing reopens, but the
-  terminal remembers the session:
-  - the terminal's right-click menu has **Resume: <session name>** on top;
-  - a small **↻** over the bottom right of the tab area shows while a
-    terminal of the shown tab has one (with the count when there are
-    several); hover it for the names, click one to resume it;
-  - **`ccr`** in the terminal resumes it (`ccr -s` shows which it is,
-    `ccr -l` lists every terminal's).
+Once Claude Code has exited in a terminal (you quit it, or the computer
+restarted and Herdr brought the terminal back with a shell), the session is
+offered there:
+
+- a small **↻** over the bottom right of the tab area shows while a terminal
+  of the shown tab has one (with the count when there are several); hover it
+  for the names, click one to resume it;
+- the terminal's right-click menu has **Resume: <session name>** on top;
+- **`ccr`** in the terminal resumes it (`ccr -s` shows which it is, `ccr -l`
+  lists every terminal's).
+
 - The session belongs to the terminal, not to the folder: `cd` elsewhere and
   it's still there; `ccr` resumes it from the folder it was started in.
 
@@ -30,14 +29,6 @@ SessionEnd) writes the session on its Herdr terminal as herdr-core labels:
 `/rename` name, else the one Claude Code gives it). Opening another session
 in that terminal replaces it. Non-interactive runs (`claude -p`) are ignored,
 and outside Herdr the hook does nothing.
-
-On SessionStart the hook also reports `claude --resume <id>` to the terminal
-with the [Program Resume Protocol](https://www.superlogical.com/rex/docs/build/program-resume)
-(OSC 7577), which herdr-core implements: the core keeps that command while
-Claude Code runs and relaunches it if the terminal is lost (shutdown, reboot,
-crash, logout); quitting Claude Code drops it. The report is signed with the
-`OSC7577_TOKEN` the terminal gives its shell, and is written to Claude Code's
-terminal device (hooks have no terminal of their own).
 
 The floating block reads the labels from `terminals()` and draws nothing when
 there's nothing to resume. The right-click menu is Herdr's own menu with one
@@ -52,9 +43,7 @@ its name. It doesn't reach the network.
 ## Requirements
 
 - The Herdr desktop app on Linux or macOS, with `hc` on the `PATH` (Herdr
-  installs it in `~/.local/bin`). Resuming after a reboot needs a herdr-core
-  with OSC 7577 (0.1.23 works) and applies to terminals opened since that
-  core started: terminals older than a core update get it once reopened.
+  installs it in `~/.local/bin`).
 - [Claude Code](https://claude.com/claude-code) and `jq`.
 - For `install.sh`: `bash`, `python3` and `herdr-app` on the `PATH`.
 

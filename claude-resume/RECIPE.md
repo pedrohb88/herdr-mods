@@ -1,12 +1,11 @@
 # claude-resume
 
-Ties each Herdr terminal to the last Claude Code session that ran in it. A
-Claude Code hook records the session on the terminal and reports
-`claude --resume <id>` to herdr-core (OSC 7577), so a terminal lost to a
-shutdown or reboot comes back running that session. After quitting Claude
-Code on purpose, the session is offered by a "Resume: <name>" item on top of
-the terminal's right-click menu, by a small "↻" floating over the bottom
-right of the tab area (hover for the names, click to resume), and by `ccr`.
+Ties each Herdr terminal to the last Claude Code session that ran in it and
+shows when one is there to resume; resuming is always manual. A Claude Code
+hook records the session on the terminal. Once Claude Code has exited there,
+the session is offered by a small "↻" floating over the bottom right of the
+tab area (hover for the names, click to resume), by a "Resume: <name>" item
+on top of the terminal's right-click menu, and by `ccr`.
 
 ![claude-resume](preview.png)
 
@@ -32,10 +31,8 @@ right of the tab area (hover for the names, click to resume), and by `ccr`.
 
 ## How it behaves
 
-- After a shutdown, reboot, crash or logout, each terminal that was running
-  Claude Code comes back running `claude --resume <id>` in the session's
-  folder (herdr-core's recovery). One where Claude Code had been quit comes
-  back with a shell, as Herdr does without this mod.
+- Nothing resumes by itself. After a reboot, Herdr brings terminals back
+  with a shell, as usual; their labels survive, so the session is offered.
 - "Resume: <name>" in the menu does what clicking a row of the floating
   block does (below), for the clicked terminal.
 
@@ -74,14 +71,6 @@ right of the tab area (hover for the names, click to resume), and by `ccr`.
   SessionStart) the terminal's title. With no name and a different session
   than the label's, it clears `claude.title`.
 - `bin/ccr`: reads the labels with `hc get $HC_TERMINAL_ID --json`.
-- The hook's resume report, on SessionStart only, when `OSC7577_TOKEN` is
-  set: `ESC ] 7577 ; pid=<claude pid>:time=<unix s>:argv=<b64>,<b64>,<b64>
-  :cwd=<b64>:mac=<sha256 hex> BEL` (no spaces), argv being the absolute path
-  of `claude`, `--resume` and the id, each standard base64; mac is the
-  SHA-256 of `<body before :mac=>:<token>`. Claude Code's pid is
-  `CLAUDE_PID`, else the nearest ancestor whose `comm` contains "claude".
-  The sequence is written to that process's terminal device
-  (`/dev/$(ps -o tty= -p <pid>)`).
 - `menu-patch.py` (run by `install.sh`): reads Herdr's `mods/menu/main.js`
   and writes `mods/claude-resume-menu/main.js`: adds `hc` to the `herdr`
   import, `...claudeResumeItem(term, tg.pane)` first in the `case "pane"`
@@ -97,17 +86,9 @@ right of the tab area (hover for the names, click to resume), and by `ccr`.
 
 ## Watch out
 
-- Hooks run without a controlling terminal: `/dev/tty` fails there. Write
-  the resume report to Claude Code's own terminal device instead.
-- Report on SessionStart (the new id after `/clear` or a resume), for Claude
-  Code's pid, not the hook's: herdr-core drops a record when its owner exits,
-  which is what makes quitting Claude Code final.
-- A session with no message yet has no transcript: `claude --resume` can't
-  find it. That only matters if the terminal is lost before the first
-  message.
-- The token only reaches terminals started by a core that supports the
-  protocol: terminals from before a core update have none (the hook then
-  skips the report silently).
+- Don't resume on your own (for example with herdr-core's OSC 7577 resume
+  command): reopening sessions unasked is intrusive. Offer, and let the
+  person choose.
 - Don't ship a copy of Herdr's menu: a terminal menu replaces Herdr's whole
   menu, so build it at install time from the installed one and refuse when
   it no longer fits.
@@ -140,9 +121,6 @@ right of the tab area (hover for the names, click to resume), and by `ccr`.
   session in that terminal.
 - `cd` elsewhere and `ccr` still resumes it.
 - `claude -p "hi"` in that terminal doesn't change its labels.
-- With Claude Code running in a terminal opened after the install, losing the
-  terminal (`kill -HUP` its first process) brings it back running the same
-  conversation; after quitting Claude Code, the same loss brings back a shell.
 - Right-clicking that terminal at its shell shows "Resume: <name>" above
   Herdr's usual items, which still work.
 - `install.sh --uninstall` removes the block, the menu and the layout's
