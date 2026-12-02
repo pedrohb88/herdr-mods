@@ -27,8 +27,8 @@ The mod reads and writes only its data file (and creates its folder with
 
 **With an agent (the Herdr way).** In Herdr, ask your coding agent:
 
-> Add the Herdr mod from https://github.com/pedrohb88/herdr-notes, following
-> its RECIPE.md.
+> Add the Herdr mod from https://github.com/pedrohb88/herdr-mods/tree/main/herdr-notes,
+> following its RECIPE.md.
 
 It copies `mods/herdr-notes`, merges `keys.json` into yours and puts the panel
 in your layout, following Herdr's own guide.
@@ -38,8 +38,8 @@ own layouts can't be edited: duplicate one first from the command palette,
 then switch to the copy):
 
 ```sh
-git clone https://github.com/pedrohb88/herdr-notes
-cd herdr-notes
+git clone https://github.com/pedrohb88/herdr-mods
+cd herdr-mods/herdr-notes
 ./install.sh              # install or upgrade
 ./install.sh --uninstall  # remove the panel, the key and the mod (data stays)
 ```
@@ -88,12 +88,12 @@ large one. Files over 1 MiB can't be read.
 ## Development
 
 ```sh
-npm test                           # model.js unit tests (node:test)
-herdr-app check mods/herdr-notes   # load the mod once and report problems
+npm test                                       # from the repo root
+herdr-app check herdr-notes/mods/herdr-notes   # load the mod once and report problems
 ```
 
 Design and decisions: [docs/design.md](docs/design.md).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](../LICENSE)
