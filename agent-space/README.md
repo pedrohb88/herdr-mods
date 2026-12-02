@@ -16,7 +16,7 @@ coding agent on top and a shell below.
 Herdr's own New / Open worktree makes the checkout and the space; this mod
 is for opening one with your working arrangement in one step. It runs `git
 worktree list` in the focused folder; it doesn't reach the network. Local
-folders only.
+folders only: in a space on another machine it lists no worktrees.
 
 ## Requirements
 

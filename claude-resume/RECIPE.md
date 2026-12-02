@@ -5,7 +5,7 @@ shows when one is there to resume; resuming is always manual. A Claude Code
 hook records the session on the terminal. Once Claude Code has exited there,
 the session is offered by a small "↻" at the right end of that pane's header
 (hover for the name, click to resume), by a "Resume: <name>" item on top of
-the terminal's right-click menu, and by `ccr`. Layouts without pane headers
+the terminal's right-click menu, and by `claude-resume`. Layouts without pane headers
 get a floating "↻" over the tab area instead.
 
 ![claude-resume](preview.png)
@@ -46,8 +46,8 @@ The floating block, used only when the layout has no pane header:
 - "Resume: <name>" in the menu does what clicking a row of the floating
   block does (below), for the clicked terminal.
 
-- Clicking a row runs `pane.focus {pane}` and `hc send <terminal> ccr`, which
-  types `ccr` and Enter in that terminal. `ccr` resumes the session there.
+- Clicking a row runs `pane.focus {pane}` and `hc send <terminal> claude-resume`, which
+  types `claude-resume` and Enter in that terminal. `claude-resume` resumes the session there.
 - Once Claude Code runs in a terminal, the terminal is no longer at its shell
   (`program.shell` is false), so its row goes away; it comes back when
   Claude Code exits.
@@ -55,9 +55,9 @@ The floating block, used only when the layout has no pane header:
   behavior); rows stop the press so a click doesn't start a drag.
 - The block follows the shown tab, and label changes, live: `terminals()`,
   `panes()` and `focused()` re-render the mod; it never polls.
-- `ccr`: prints the terminal's session (name, id, folder), `cd`s into the
+- `claude-resume`: prints the terminal's session (name, id, folder), `cd`s into the
   session's folder in its own process and `exec`s `claude --resume <id>`.
-  `ccr -s` only prints; `ccr -l` prints every terminal's (address, place,
+  `claude-resume -s` only prints; `claude-resume -l` prints every terminal's (address, place,
   name, id); other arguments go to `claude`.
 
 ## Built from
@@ -89,7 +89,7 @@ The floating block, used only when the layout has no pane header:
   Unit tests in `test/`.
 - `mods/claude-resume/main.js`: the view. From `herdr`: `terminals`,
   `panes`, `focused().tab`, `placement()` (`hovered`, `dragging`,
-  `vertical`), `run("pane.focus")`, `hc(["send", terminal, "ccr"])`, `theme`.
+  `vertical`), `run("pane.focus")`, `hc(["send", terminal, "claude-resume"])`, `theme`.
 - `bin/herdr-claude-session`: the hook. Reads the hook's JSON on stdin
   (`session_id`, `cwd`, `hook_event_name`, `transcript_path`), and with
   `hc label $HC_TERMINAL_ID` writes `claude.session`, `claude.cwd` and
@@ -97,12 +97,12 @@ The floating block, used only when the layout has no pane header:
   `customTitle`, else its last `ai-title` line's `aiTitle`, else (not on
   SessionStart) the terminal's title. With no name and a different session
   than the label's, it clears `claude.title`.
-- `bin/ccr`: reads the labels with `hc get $HC_TERMINAL_ID --json`.
+- `bin/claude-resume`: reads the labels with `hc get $HC_TERMINAL_ID --json`.
 - `menu-patch.py` (run by `install.sh`): reads Herdr's `mods/menu/main.js`
   and writes `mods/claude-resume-menu/main.js`: adds `hc` to the `herdr`
   import, `...claudeResumeItem(term, tg.pane)` first in the `case "pane"`
   list, a `claude.resume` branch before `else run(it[1], it[2]);` in
-  `choose()` (focus the pane, `hc send <terminal> ccr`), truncation on the
+  `choose()` (focus the pane, `hc send <terminal> claude-resume`), truncation on the
   label, and the `claudeResumeItem` helper. It exits 1 and writes nothing when
   any of those spots is missing. `mod.json`: `{ "place": "none", "overlay":
   { "width": 300, "height": 260 } }`. The layout root gets `"terminal_menu":
@@ -159,9 +159,18 @@ records the original in its header props under `claude-resume`) and
   name from it there. A new session only gets an automatic name after its
   first turn, which is why the hook also runs on Stop.
 - `claude --resume <id>` only finds a session from the folder it was started
-  in: `ccr` must `cd` there first, in its own process so the shell stays put.
-- Don't name the command after something common: check the person's shell
-  for an existing `ccr` (alias or function) before telling them to use it.
+  in: `claude-resume` must `cd` there first, in its own process so the shell stays put.
+- Don't give the command a short common name: it was `ccr` until it turned
+  out claude-code-router uses the same one, and the ↻ and the menu type the
+  command by name. `install.sh` removes an old `ccr` of ours.
+- The hook relies on Claude Code details that aren't a documented contract:
+  `CLAUDE_CODE_ENTRYPOINT=cli` for interactive sessions, and `custom-title`
+  / `ai-title` lines (`customTitle`, `aiTitle`) in the transcript. If they
+  change, the hook records nothing or no name; it never breaks the session.
+- `claude-resume` runs `claude` from a script, which doesn't see shell
+  aliases: it looks on `PATH`, then at `~/.claude/local/claude`.
+- Sessions on another machine need the hook and the command installed there;
+  `install.sh` installs on this machine only. Without them, nothing shows.
 - A floating block can't follow a single pane: it sits on an edge and third
   of a layout node. It stays one block for the tab, listing every session.
 - Don't change the block's layout on hover in a `peek` drawer (Herdr warns
@@ -174,10 +183,10 @@ records the original in its header props under `claude-resume`) and
 - Starting Claude Code in a Herdr terminal sets `claude.session` and
   `claude.cwd` on it (`hc get <t> --json`), and after the first answer
   `claude.title`.
-- Exiting Claude Code shows the ↻ at the bottom right of the tab area;
-  hovering it shows the session's name; clicking it resumes the same
-  session in that terminal.
-- `cd` elsewhere and `ccr` still resumes it.
+- On a layout without a pane header, exiting Claude Code shows the floating
+  ↻ at the bottom right of the tab area; hovering it shows the session's
+  name; clicking it resumes the same session in that terminal.
+- `cd` elsewhere and `claude-resume` still resumes it.
 - `claude -p "hi"` in that terminal doesn't change its labels.
 - On a layout with a pane header, after quitting Claude Code the pane's
   header shows the ↻ to the right of its own buttons (which still show on

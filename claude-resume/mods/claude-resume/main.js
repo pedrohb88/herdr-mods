@@ -2,7 +2,7 @@
 // terminal of the shown tab sits at its shell with a Claude Code session to
 // resume (with the count when there are several). Hovering it opens the
 // list of those sessions by name; clicking one focuses that terminal and
-// types `ccr` in it, which resumes the session.
+// types `claude-resume` in it, which resumes the session.
 //
 // With nothing to resume it draws nothing, and Herdr hides the block. The
 // sessions come from the terminals' herdr-core labels (claude.session,
@@ -17,7 +17,7 @@ import { resumable } from "./model.js";
 export default class ClaudeResume extends View {
   resume(item) {
     run("pane.focus", { pane: item.pane });
-    hc(["send", item.terminal, "ccr"]).catch(() => {});
+    hc(["send", item.terminal, "claude-resume"]).catch(() => {});
   }
 
   icon(list, t) {

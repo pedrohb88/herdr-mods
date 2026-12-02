@@ -11,7 +11,7 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, Input, InputState, Textarea, TextareaState } from "gpui-base";
-import { home, props, readTextFile, writeTextFile, watchFolder, exec, theme, notify } from "herdr";
+import { home, props, readTextFile, writeTextFile, watchFolder, exec, theme, notify, checking } from "herdr";
 import * as M from "./model.js";
 
 // The block's props can pick another file: { "file": "~/somewhere/tasks.json" }.
@@ -66,7 +66,8 @@ export default class Notes extends View {
     this.handle = cx.focus_handle();
 
     cx.spawn(async (cx) => {
-      await exec("mkdir", ["-p", this.dir]).catch(() => null);
+      // `herdr-app check` (run by install.sh) runs this for real: no folder then.
+      if (!checking()) await exec("mkdir", ["-p", this.dir]).catch(() => null);
       await this.reload(cx);
       this.watch(cx);
     });

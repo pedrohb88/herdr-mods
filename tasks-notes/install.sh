@@ -41,14 +41,15 @@ ours() {
 edit_json() {
   local file=$1 code=$2; shift 2
   python3 -I - "$file" "$code" "$@" <<'EOF'
-import json, sys
+import json, os, sys
 path, code, args = sys.argv[1], sys.argv[2], sys.argv[3:]
-with open(path) as f:
+path = os.path.realpath(path)  # a symlinked file (dotfiles) stays a symlink
+with open(path, encoding="utf-8") as f:
     d = json.load(f)
 env = {"d": d, "args": args, "changed": False, "json": json}
 exec(code, env)
 if env["changed"]:
-    with open(path + ".tmp", "w") as f:
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
         json.dump(env["d"], f, indent=2, ensure_ascii=False)
         f.write("\n")
     import os
@@ -131,7 +132,10 @@ rmdir "$stage"
 say "mod installed in $home/mods/$mod"
 
 stamp=$(mktemp)
-trap 'rm -f "$stamp"' EXIT
+backup=$(mktemp -d)
+cp "$layout_file" "$backup/layout.json"
+[ ! -f "$home/keys.json" ] || cp "$home/keys.json" "$backup/keys.json"
+trap 'rm -rf "$stamp" "$backup"' EXIT
 
 # 1b. This mod was called herdr-notes: an install of that name becomes this
 #     one in place (same spot and size in every layout, same key), and its
@@ -205,10 +209,15 @@ else
   r=$(edit_json "$keys" '
 g = d.setdefault("global", {})
 k, a = args
-if g.get(k) == a:
+# A key bound in a more specific section (terminal, layout:<name>, mod:<name>)
+# wins over global there, so it counts as taken too.
+other = [s + ": " + str(v[k]) for s, v in d.items() if s != "global" and isinstance(v, dict) and k in v]
+if g.get(k) == a and not other:
     result = "already bound"
-elif k in g:
+elif k in g and g.get(k) != a:
     result = "taken by " + str(g[k]) + "; left alone (bind " + a + " yourself)"
+elif other:
+    result = "taken in " + "; ".join(other) + "; left alone (bind " + a + " yourself)"
 else:
     g[k] = a
     changed = True
@@ -222,7 +231,9 @@ sleep 1
 for f in "$home/layout.error" "$home/keys.error"; do
   if [ -s "$f" ] && [ "$f" -nt "$stamp" ]; then
     cat "$f" >&2
-    die "Herdr rejected an edit (see above)"
+    cp "$backup/layout.json" "$layout_file"
+    [ ! -f "$backup/keys.json" ] || cp "$backup/keys.json" "$home/keys.json"
+    die "Herdr rejected an edit (see above); the layout and keys files were put back as they were"
   fi
 done
 say "done"

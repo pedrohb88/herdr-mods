@@ -8,7 +8,7 @@
 #   claude.title     the session's name (its /rename name, else the one
 #                    Claude Code gave it), empty until it has one
 #
-# `ccr` and the claude-resume mod read them. Outside Herdr, and for
+# `claude-resume` and the claude-resume mod read them. Outside Herdr, and for
 # non-interactive runs (`claude -p`), it does nothing. It never fails the
 # session: any error just leaves the labels as they were.
 

@@ -12,8 +12,9 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { closeOverlay, exec, focused, home, knownAgents, panes, pickFolder, props, run, spaces, theme } from "herdr";
 import { agentChoices, filterItems, initialChoice, parseWorktrees, SHELL, tilde } from "./model.js";
 
-// Lets the window apply a command before the next one reads the result.
-const STEP_MS = 250;
+// Commands apply asynchronously: wait for their result, a step at a time.
+const STEP_MS = 100;
+const WAIT_MS = 3000;
 
 async function worktrees(folder) {
   if (!folder) return [];
@@ -51,7 +52,8 @@ export default class AgentSpace extends View {
     cx.timer.after(600, () => this.input.focus());
     cx.spawn(async (cx) => {
       const space = spaces().find((s) => s.active);
-      const list = await worktrees(focused()?.cwd || space?.folder || null);
+      // Worktrees are read here; a space on another machine has none to offer.
+      const list = space?.machine ? [] : await worktrees(focused()?.cwd || space?.folder || null);
       this.items = [...list, { pick: true }];
       cx.notify();
     });
@@ -108,15 +110,29 @@ export default class AgentSpace extends View {
 
     if (!agent.run) { run("space.new", { folder, machine: "" }); return; }
 
-    // The agent, a shell below it; the agent keeps the focus.
+    // The agent, a shell below it; the agent keeps the focus. Act only on
+    // the new space's own pane, once it exists, never on whatever is focused.
+    const before = new Set(spaces().map((s) => s.id));
     run("space.new", { folder, argv: agent.run, machine: "" });
-    await cx.sleep(STEP_MS);
-    const tab = spaces().find((s) => s.active)?.tabs?.[0];
-    if (!tab) throw new Error("the new space did not show up");
-    const agentPane = tabPanes(tab.id)[0]?.pane;
+    const agentPane = await this.until(cx, () => {
+      const space = spaces().find((s) => !before.has(s.id) && !s.machine);
+      return space?.tabs?.[0] && tabPanes(space.tabs[0].id)[0]?.pane;
+    });
+    if (!agentPane) throw new Error("the new space did not show up");
+    const tab = panes().find((p) => p.pane === agentPane)?.tab;
     run("pane.split", { direction: "down", pane: agentPane });
-    await cx.sleep(STEP_MS);
-    if (agentPane) run("pane.focus", { pane: agentPane });
+    await this.until(cx, () => tabPanes(tab).length > 1);
+    run("pane.focus", { pane: agentPane });
+  }
+
+  // What `check` returns once it's truthy, or null after WAIT_MS.
+  async until(cx, check) {
+    for (let waited = 0; waited <= WAIT_MS; waited += STEP_MS) {
+      const value = check();
+      if (value) return value;
+      await cx.sleep(STEP_MS);
+    }
+    return null;
   }
 
   onKey(e, cx) {

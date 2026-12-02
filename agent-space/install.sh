@@ -37,12 +37,13 @@ edit_json() {
   python3 -I - "$file" "$code" "$@" <<'EOF'
 import json, os, sys
 path, code, args = sys.argv[1], sys.argv[2], sys.argv[3:]
-with open(path) as f:
+path = os.path.realpath(path)  # a symlinked file (dotfiles) stays a symlink
+with open(path, encoding="utf-8") as f:
     d = json.load(f)
 env = {"d": d, "args": args, "changed": False, "json": json}
 exec(code, env)
 if env["changed"]:
-    with open(path + ".tmp", "w") as f:
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
         json.dump(env["d"], f, indent=2, ensure_ascii=False)
         f.write("\n")
     os.replace(path + ".tmp", path)
@@ -94,14 +95,21 @@ if [ ! -f "$keys" ]; then
   say "key $key: no $keys yet; restart Herdr and run this again, or bind $action yourself"
 else
   stamp=$(mktemp)
-  trap 'rm -f "$stamp"' EXIT
+  backup=$(mktemp)
+  cp "$keys" "$backup"
+  trap 'rm -f "$stamp" "$backup"' EXIT
   r=$(edit_json "$keys" '
 g = d.setdefault("global", {})
 k, a = args
-if g.get(k) == a:
+# A key bound in a more specific section (terminal, layout:<name>, mod:<name>)
+# wins over global there, so it counts as taken too.
+other = [s + ": " + str(v[k]) for s, v in d.items() if s != "global" and isinstance(v, dict) and k in v]
+if g.get(k) == a and not other:
     result = "already bound"
-elif k in g:
+elif k in g and g.get(k) != a:
     result = "taken by " + str(g[k]) + "; left alone (bind " + a + " yourself)"
+elif other:
+    result = "taken in " + "; ".join(other) + "; left alone (bind " + a + " yourself)"
 else:
     g[k] = a
     changed = True
@@ -111,7 +119,8 @@ else:
   sleep 1
   if [ -s "$home/keys.error" ] && [ "$home/keys.error" -nt "$stamp" ]; then
     cat "$home/keys.error" >&2
-    die "Herdr rejected the keys edit (see above)"
+    cp "$backup" "$keys"
+    die "Herdr rejected the keys edit (see above); keys.json was put back as it was"
   fi
 fi
 say "done"

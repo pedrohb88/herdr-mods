@@ -68,8 +68,14 @@ A Herdr dialog, 560×460, 14px padding, 10px gaps, on the theme's
 - The input takes the keyboard (`focus()` in `init`, again after 600ms as the
   dialog settles); ↑/↓/Tab/Esc reach the root's `on_key_down` while Enter
   comes as the input's `submit`.
-- Wait about 250ms after `space.new` before reading `spaces()` for the new
-  tab, and after the split before focusing: commands apply asynchronously.
+- Commands apply asynchronously and `run()` returns nothing. Note the space
+  ids before `space.new`, then poll (every 100ms, up to 3s) for a new local
+  space and its first pane; split that pane by id, and poll again until the
+  tab has two panes before focusing. A fixed delay can act on the previous
+  space on a slow machine, and a split without a pane id splits whatever is
+  focused.
+- A space on another machine: list no worktrees (`exec` here would read this
+  machine's folders), only "Choose another folder…".
 - An overlay's tasks end when it closes: close only after the space is
   arranged.
 - `space.new` without `machine` uses the focused space's machine for keys;

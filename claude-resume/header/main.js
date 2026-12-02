@@ -2,7 +2,7 @@
 // claude-resume/install.sh from the header mod the layout used) with a small
 // "↻" at its right end while the pane's terminal sits at its shell with a
 // Claude Code session recorded on it. Hovering it shows the session's name;
-// clicking it focuses the pane and types `ccr` there, which resumes it.
+// clicking it focuses the pane and types `claude-resume` there, which resumes it.
 //
 // Don't edit: install.sh rebuilds this folder from the wrapped header. The
 // layout keeps what it wrapped in this header's props (`claude-resume`), so
@@ -64,7 +64,7 @@ export default class ClaudeResumeHeader extends Base {
                 cx.stop_propagation();
                 const pane = props()?.pane;
                 if (pane) run("pane.focus", { pane });
-                hc(["send", s.terminal, "ccr"]).catch(() => {});
+                hc(["send", s.terminal, "claude-resume"]).catch(() => {});
               })
               .child(div().flex_none().child("↻"))
               .when(open, (el) => el.child(div().min_w(0).truncate().font_medium().child(s.title))),

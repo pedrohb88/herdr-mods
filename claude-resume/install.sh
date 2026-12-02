@@ -7,7 +7,7 @@
 #                              floating block over the tab area; build
 #                              claude-resume-menu (Herdr's terminal menu with a
 #                              Resume item) and make it the terminal menu;
-#                              install `ccr` and the hook script, and register
+#                              install `claude-resume` and the hook script, and register
 #                              the hook in Claude Code's settings
 #   ./install.sh --uninstall   undo all of that (labels already written on
 #                              terminals stay; they're harmless)
@@ -16,7 +16,7 @@
 # layouts (main, terminals, win98) can't be edited: duplicate one first
 # (Command palette → Duplicate layout) and switch to it.
 #
-# BIN_DIR (default ~/.local/bin) is where `ccr` and the hook script go;
+# BIN_DIR (default ~/.local/bin) is where `claude-resume` and the hook script go;
 # CLAUDE_CONFIG_DIR (default ~/.claude) is Claude Code's settings folder.
 set -euo pipefail
 
@@ -46,7 +46,7 @@ herdr-app status >/dev/null 2>&1 || die "open the Herdr app first"
 
 # Ours: installed by this script, or a file whose header names it.
 ours_mod() { [ -f "$1/.claude-resume" ] || head -n 1 "$1/main.js" 2>/dev/null | grep -q -E '^// claude-resume(-menu|-header)?:'; }
-ours_script() { sed -n 2p "$1" 2>/dev/null | grep -q -E '^# (ccr|herdr-claude-session):'; }
+ours_script() { sed -n 2p "$1" 2>/dev/null | grep -q -E '^# (claude-resume|herdr-claude-session|ccr):'; }
 
 # Edits a JSON file with a Python snippet that gets `d` and the arguments.
 # A missing file starts as {} when `create` is passed as the first argument.
@@ -55,8 +55,9 @@ edit_json() {
   python3 -I - "$file" "$code" "$@" <<'EOF'
 import json, os, sys
 path, code, args = sys.argv[1], sys.argv[2], sys.argv[3:]
+path = os.path.realpath(path)  # a symlinked file (dotfiles) stays a symlink
 if os.path.exists(path):
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         d = json.load(f)
 elif args[:1] == ["create"]:
     d = {}
@@ -67,7 +68,7 @@ env = {"d": d, "args": args, "changed": False, "json": json}
 exec(code, env)
 if env["changed"]:
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path + ".tmp", "w") as f:
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
         json.dump(env["d"], f, indent=2, ensure_ascii=False)
         f.write("\n")
     os.replace(path + ".tmp", path)
@@ -98,6 +99,7 @@ def header_of(n):
 
 # Claude Code hooks: one entry per event, recognized by the script's path.
 hooks='
+import shlex
 events = {"SessionStart": False, "Stop": True, "SessionEnd": False}
 def mine(entry):
     return any("herdr-claude-session" in (h.get("command") or "") for h in entry.get("hooks", []))
@@ -142,7 +144,7 @@ for ev in events:
 result = "removed" if changed else "none of ours"
 ')
   say "Claude Code hooks: ${r:-no settings file}"
-  for s in ccr herdr-claude-session; do
+  for s in claude-resume herdr-claude-session ccr; do
     if [ -e "$bin/$s" ]; then
       if ours_script "$bin/$s"; then rm -f "$bin/$s"; say "$bin/$s removed"; else say "$bin/$s is not ours; left alone"; fi
     fi
@@ -156,7 +158,7 @@ result = "removed" if changed else "none of ours"
   exit 0
 fi
 
-command -v jq >/dev/null || die "jq is needed by ccr and the hook (install it with your package manager)"
+command -v jq >/dev/null || die "jq is needed by claude-resume and the hook (install it with your package manager)"
 
 layout=$(herdr-app status | python3 -c 'import json,sys; print(json.load(sys.stdin)["layout"])')
 case $layout in main|terminals|win98) die "the layout on screen ($layout) is one of Herdr's own; duplicate it (Command palette → Duplicate layout), switch to the copy and run this again" ;; esac
@@ -165,10 +167,10 @@ layout_file=$home/layouts/$layout.json
 
 # 1. The scripts, never over someone else's file of the same name.
 mkdir -p "$bin"
-for s in ccr herdr-claude-session; do
+for s in claude-resume herdr-claude-session; do
   [ ! -e "$bin/$s" ] || ours_script "$bin/$s" || die "$bin/$s exists and is not ours; move it away (or set BIN_DIR) and run this again"
 done
-case ":$PATH:" in *":$bin:"*) ;; *) say "note: $bin is not on your PATH; add it so \`ccr\` works in your shells" ;; esac
+case ":$PATH:" in *":$bin:"*) ;; *) say "note: $bin is not on your PATH; add it so \`claude-resume\` works in your shells" ;; esac
 
 # 2. The mods, checked before anything else changes.
 stage=$home/mods/.$mod.new
@@ -194,7 +196,7 @@ if python3 -I "$here/menu-patch.py" "$home/mods/menu/main.js" "$stage/$menu/main
 else
   with_menu=0
   rm -rf "${stage:?}/$menu"
-  say "couldn't add Resume to Herdr's menu; keeping Herdr's menu (the floating block and ccr still work)"
+  say "couldn't add Resume to Herdr's menu; keeping Herdr's menu (the floating block and claude-resume still work)"
 fi
 
 # The pane header: the one the layout uses (or used, before this wrapped it),
@@ -227,10 +229,12 @@ if [ -n "$base" ]; then
   fi
 fi
 
-for s in ccr herdr-claude-session; do
+for s in claude-resume herdr-claude-session; do
   install -m 755 "$here/bin/$s" "$bin/$s"
 done
-say "ccr and herdr-claude-session installed in $bin"
+# The command was called ccr before (a name claude-code-router uses too).
+if [ -e "$bin/ccr" ] && ours_script "$bin/ccr"; then rm -f "$bin/ccr"; say "old ccr command removed (now claude-resume)"; fi
+say "claude-resume and herdr-claude-session installed in $bin"
 
 rm -rf "${home:?}/mods/$mod"
 mv "$stage/$mod" "$home/mods/$mod"
@@ -248,7 +252,9 @@ fi
 rmdir "$stage"
 
 stamp=$(mktemp)
-trap 'rm -f "$stamp"' EXIT
+layout_backup=$(mktemp)
+cp "$layout_file" "$layout_backup"
+trap 'rm -f "$stamp" "$layout_backup"' EXIT
 
 # 3. The layout: the wrapped header (and no floating block), or the floating
 #    block over the tab area; and the terminal menu.
@@ -313,7 +319,7 @@ for ev, run_async in events.items():
     lst = h.setdefault(ev, [])
     if any(mine(e) for e in lst):
         continue
-    entry = {"type": "command", "command": args[1] + " 2>/dev/null || true"}
+    entry = {"type": "command", "command": shlex.quote(args[1]) + " 2>/dev/null || true"}
     if run_async:
         entry["async"] = True
     lst.append({"hooks": [entry]})
@@ -327,6 +333,8 @@ say "Claude Code hooks ($claude_settings): $r"
 sleep 1
 if [ -s "$home/layout.error" ] && [ "$home/layout.error" -nt "$stamp" ]; then
   cat "$home/layout.error" >&2
+  cp "$layout_backup" "$layout_file"
+  say "layout $layout put back as it was"
   die "Herdr rejected the layout edit (see above)"
 fi
 say "done: sessions started from now on are recorded; restart running Claude Code sessions to pick up the hook"

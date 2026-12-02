@@ -28,7 +28,8 @@ Written on 2026-11-10, before the first build.
 - **Notes tab, layout B:** a list of notes with title, preview and search.
   Clicking opens the whole note for editing; an arrow goes back.
 - **Storage:** a JSON file of the person's, outside Herdr.
-- Its own repository, in English.
+- In English. (It began as its own repository, herdr-notes; it now lives in
+  herdr-mods as tasks-notes.)
 
 ## Defaults (can change)
 
@@ -97,8 +98,8 @@ occasional.
 1. Mod `tasks-notes` (`mods/tasks-notes/main.js`, `model.js`, `mod.json`): data,
    persistence, Tasks tab, Notes tab, keyboard.
 2. `install.sh`: copies the mod to `~/.config/herdr-app/mods/tasks-notes`, runs
-   `herdr-app check`, places the block in the personal layout (under
-   `agents` in `sidebar-lists`) and adds the key if it is free.
+   `herdr-app check`, places the block in the layout on screen (under its
+   `agents` block) and adds the key if it is free.
    `--uninstall` undoes it.
 3. Verify: `herdr-app check`, unit tests for `model.js`, and a try on
    screen.

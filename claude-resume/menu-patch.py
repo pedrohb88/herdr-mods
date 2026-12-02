@@ -6,7 +6,7 @@ The result is Herdr's menu as installed, with one item on top of the
 terminal's (pane) menu: "Resume: <session>", shown when the clicked terminal
 sits at its shell with a Claude Code session recorded on it (the
 claude.session / claude.title labels). Choosing it focuses the terminal and
-types `ccr` there.
+types `claude-resume` there.
 
 Built at install time from the person's own copy, so Herdr's later changes to
 its menu come along on the next install. Exits 1, writing nothing, when the
@@ -26,10 +26,10 @@ HEADER = (
 HELPER = '''
 // claude-resume: the clicked terminal's Claude Code session, when it sits at
 // its shell and has one, as a menu item.
-function claudeResumeItem(term, pane) {
+function claudeResumeItem(term) {
   if (!term?.program?.shell || !term.labels?.["claude.session"]) return [];
   const title = term.labels["claude.title"] || "Claude Code session";
-  return [[`Resume: ${title}`, "claude.resume", { terminal: term.address, pane }]];
+  return [[`Resume: ${title}`, "claude.resume", { terminal: term.address }]];
 }
 '''
 
@@ -37,7 +37,7 @@ function claudeResumeItem(term, pane) {
 def patch(src):
     out = src
 
-    # `hc` from herdr, to type `ccr` into the terminal.
+    # `hc` from herdr, to type `claude-resume` into the terminal.
     m = re.search(r'import \{([^}]*)\} from "herdr";', out)
     if not m:
         return None, "no herdr import"
@@ -52,7 +52,7 @@ def patch(src):
     if not pane or "const term =" not in pane.group(1):
         return None, "no pane menu with `term`"
     at = pane.end()
-    out = out[:at] + "        ...claudeResumeItem(term, tg.pane),\n" + out[at:]
+    out = out[:at] + "        ...claudeResumeItem(term),\n" + out[at:]
 
     # Choosing it.
     anchor = "    else run(it[1], it[2]);"
@@ -61,8 +61,8 @@ def patch(src):
     out = out.replace(
         anchor,
         '    else if (it[1] === "claude.resume") {\n'
-        '      if (it[2].pane) run("pane.focus", { pane: it[2].pane });\n'
-        '      hc(["send", it[2].terminal, "ccr"]).catch(() => {});\n'
+        '      run("pane.focus", { terminal: it[2].terminal });\n'
+        '      hc(["send", it[2].terminal, "claude-resume"]).catch(() => {});\n'
         "    }\n" + anchor,
     )
 
