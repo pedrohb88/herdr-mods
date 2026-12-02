@@ -49,4 +49,42 @@ else
 fi
 
 "$hc" label "$HC_TERMINAL_ID" "${labels[@]}" >/dev/null 2>&1
+
+# Resume after a reboot: tell the terminal how to bring this session back
+# (Program Resume Protocol, OSC 7577). herdr-core keeps the command while
+# Claude Code runs and relaunches it if the terminal is lost (reboot, crash,
+# logout); exiting Claude Code drops it. Only terminals that offer the
+# protocol have OSC7577_TOKEN. The report is made for Claude Code's process.
+report_resume() {
+  [ -n "${OSC7577_TOKEN:-}" ] || return 0
+  local owner=${CLAUDE_PID:-} p=$PPID i
+  case $owner in *[!0-9]*) owner="" ;; esac
+  if [ -z "$owner" ]; then
+    for i in 1 2 3 4 5 6 7 8; do
+      [ -n "$p" ] && [ "$p" -gt 1 ] 2>/dev/null || break
+      case $(ps -o comm= -p "$p" 2>/dev/null) in *claude*) owner=$p; break ;; esac
+      p=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')
+    done
+  fi
+  [ -n "$owner" ] || return 0
+  # Hooks run without a controlling terminal (no /dev/tty): write to Claude
+  # Code's own terminal device instead.
+  local tty
+  tty=$(ps -o tty= -p "$owner" 2>/dev/null | tr -d ' ')
+  case $tty in "" | "?" | "??") return 0 ;; esac
+  tty=/dev/${tty#/dev/}
+  [ -w "$tty" ] || return 0
+  local claude dir
+  claude=$(command -v claude) || return 0
+  dir=${cwd:-$PWD}
+  case $claude in /*) ;; *) return 0 ;; esac
+  case $dir in /*) ;; *) return 0 ;; esac
+  b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
+  local body mac sum
+  body="pid=$owner:time=$(date +%s):argv=$(b64 "$claude"),$(b64 --resume),$(b64 "$id"):cwd=$(b64 "$dir")"
+  if command -v sha256sum >/dev/null; then sum="sha256sum"; else sum="shasum -a 256"; fi
+  mac=$(printf '%s:%s' "$body" "$OSC7577_TOKEN" | $sum | cut -c1-64)
+  { printf '\033]7577;%s:mac=%s\a' "$body" "$mac" > "$tty"; } 2>/dev/null
+}
+[ "$event" = "SessionStart" ] && report_resume
 exit 0

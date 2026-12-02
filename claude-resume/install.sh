@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Installs claude-resume into the Herdr desktop app (Linux and macOS).
 #
-#   ./install.sh               copy the mod, put its floating block over the
-#                              tab area of the layout on screen, install `ccr`
-#                              and the hook script, and register the hook in
-#                              Claude Code's settings
+#   ./install.sh               copy the mod and put its floating block over
+#                              the tab area of the layout on screen, build
+#                              claude-resume-menu (Herdr's terminal menu with a
+#                              Resume item) and make it the layout's terminal
+#                              menu, install `ccr` and the hook script, and
+#                              register the hook in Claude Code's settings
 #   ./install.sh --uninstall   undo all of that (labels already written on
 #                              terminals stay; they're harmless)
 #
@@ -16,7 +18,7 @@
 # CLAUDE_CONFIG_DIR (default ~/.claude) is Claude Code's settings folder.
 set -euo pipefail
 
-usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; }
 case "${1:-}" in
   "" | --uninstall) ;;
   -h | --help) usage; exit 0 ;;
@@ -28,6 +30,7 @@ home=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
 bin=${BIN_DIR:-$HOME/.local/bin}
 claude_settings=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json
 mod=claude-resume
+menu=claude-resume-menu
 float='{"id": "claude-resume", "content": {"mod": "claude-resume"}, "edge": "bottom", "align": "end"}'
 hook=$bin/herdr-claude-session
 
@@ -39,7 +42,7 @@ python3 -c 'import json' 2>/dev/null || die "python3 is needed to edit the layou
 herdr-app status >/dev/null 2>&1 || die "open the Herdr app first"
 
 # Ours: installed by this script, or a file whose header names it.
-ours_mod() { [ -f "$1/.claude-resume" ] || head -n 1 "$1/main.js" 2>/dev/null | grep -q '^// claude-resume:'; }
+ours_mod() { [ -f "$1/.claude-resume" ] || head -n 1 "$1/main.js" 2>/dev/null | grep -q -E '^// claude-resume(-menu)?:'; }
 ours_script() { sed -n 2p "$1" 2>/dev/null | grep -q -E '^# (ccr|herdr-claude-session):'; }
 
 # Edits a JSON file with a Python snippet that gets `d` and the arguments.
@@ -105,9 +108,12 @@ for n in floats(root):
             if keep: n["floating"] = keep
             else: del n["floating"]
             changed = True
+if d.get("terminal_menu") == "claude-resume-menu":
+    del d["terminal_menu"]
+    changed = True
 result = "removed" if changed else ""
 ')
-    [ -z "$r" ] || say "layout $(basename "$f" .json): floating block removed"
+    [ -z "$r" ] || say "layout $(basename "$f" .json): floating block and terminal menu removed"
   done
   r=$(edit_json "$claude_settings" "$hooks"'
 h = d.get("hooks", {})
@@ -126,9 +132,11 @@ result = "removed" if changed else "none of ours"
       if ours_script "$bin/$s"; then rm -f "$bin/$s"; say "$bin/$s removed"; else say "$bin/$s is not ours; left alone"; fi
     fi
   done
-  if [ -e "$home/mods/$mod" ]; then
-    if ours_mod "$home/mods/$mod"; then rm -rf "${home:?}/mods/$mod"; say "mod removed"; else say "$home/mods/$mod is not claude-resume; left alone"; fi
-  fi
+  for m in "$mod" "$menu"; do
+    if [ -e "$home/mods/$m" ]; then
+      if ours_mod "$home/mods/$m"; then rm -rf "${home:?}/mods/$m"; say "mod $m removed"; else say "$home/mods/$m is not ours; left alone"; fi
+    fi
+  done
   say "uninstalled"
   exit 0
 fi
@@ -147,14 +155,32 @@ for s in ccr herdr-claude-session; do
 done
 case ":$PATH:" in *":$bin:"*) ;; *) say "note: $bin is not on your PATH; add it so \`ccr\` works in your shells" ;; esac
 
-# 2. The mod, checked before anything else changes.
-[ ! -e "$home/mods/$mod" ] || ours_mod "$home/mods/$mod" || die "$home/mods/$mod exists and is not claude-resume; move it away first"
+# 2. The mods, checked before anything else changes.
 stage=$home/mods/.$mod.new
 rm -rf "$stage"
+for m in "$mod" "$menu"; do
+  [ ! -e "$home/mods/$m" ] || ours_mod "$home/mods/$m" || { rm -rf "$stage"; die "$home/mods/$m exists and is not ours; move it away first"; }
+done
 mkdir -p "$stage/$mod"
 cp "$here/mods/$mod/main.js" "$here/mods/$mod/model.js" "$here/mods/$mod/mod.json" "$stage/$mod/"
 echo "Installed by claude-resume/install.sh" > "$stage/$mod/.claude-resume"
 herdr-app check "$stage/$mod" || { rm -rf "$stage"; die "herdr-app check failed; nothing changed"; }
+
+# The menu: Herdr's own, as installed now, with the Resume item added. If
+# Herdr's menu changed too much for that, the floating block still works and
+# the layout keeps Herdr's menu.
+with_menu=1
+mkdir -p "$stage/$menu"
+if python3 -I "$here/menu-patch.py" "$home/mods/menu/main.js" "$stage/$menu/main.js" &&
+  printf '%s\n' '{ "place": "none", "overlay": { "width": 300, "height": 260 } }' > "$stage/$menu/mod.json" &&
+  echo "Built by claude-resume/install.sh from Herdr's mods/menu" > "$stage/$menu/.claude-resume" &&
+  herdr-app check "$stage/$menu"; then
+  :
+else
+  with_menu=0
+  rm -rf "${stage:?}/$menu"
+  say "couldn't add Resume to Herdr's menu; keeping Herdr's menu (the floating block and ccr still work)"
+fi
 
 for s in ccr herdr-claude-session; do
   install -m 755 "$here/bin/$s" "$bin/$s"
@@ -163,8 +189,13 @@ say "ccr and herdr-claude-session installed in $bin"
 
 rm -rf "${home:?}/mods/$mod"
 mv "$stage/$mod" "$home/mods/$mod"
-rmdir "$stage"
 say "mod installed in $home/mods/$mod"
+if [ "$with_menu" = 1 ]; then
+  rm -rf "${home:?}/mods/$menu"
+  mv "$stage/$menu" "$home/mods/$menu"
+  say "terminal menu built in $home/mods/$menu"
+fi
+rmdir "$stage"
 
 stamp=$(mktemp)
 trap 'rm -f "$stamp"' EXIT
@@ -183,7 +214,15 @@ else:
         n.setdefault("floating", []).append(block)
         changed = True
         result = "added over the tab area"
-' "$float")
+tm = d.get("terminal_menu")
+if result not in ("CLASH", "NO_TABS") and args[1] == "1":
+    if tm in (None, "menu"):
+        d["terminal_menu"] = "claude-resume-menu"
+        changed = True
+        result += "; terminal menu set"
+    elif tm != "claude-resume-menu":
+        result += "; terminal menu left as " + tm + " (yours): set \"terminal_menu\": \"claude-resume-menu\" to use ours"
+' "$float" "$with_menu")
 case $r in
   CLASH) die "layout $layout has a floating block with id claude-resume showing something else; rename it and run this again" ;;
   NO_TABS) die "layout $layout has no tab block ({\"tab\": \"active\"}); add this to the \"floating\" list of the node you want it over:
