@@ -3,13 +3,23 @@
 Ties each Herdr terminal to the last Claude Code session that ran in it and
 shows when one is there to resume; resuming is always manual. A Claude Code
 hook records the session on the terminal. Once Claude Code has exited there,
-the session is offered by a small "↻" floating over the bottom right of the
-tab area (hover for the names, click to resume), by a "Resume: <name>" item
-on top of the terminal's right-click menu, and by `ccr`.
+the session is offered by a small "↻" at the right end of that pane's header
+(hover for the name, click to resume), by a "Resume: <name>" item on top of
+the terminal's right-click menu, and by `ccr`. Layouts without pane headers
+get a floating "↻" over the tab area instead.
 
 ![claude-resume](preview.png)
 
 ## What you see
+
+- **Pane header:** the layout's own header, unchanged, and to its right, in
+  a slot of its own (8px right, 4px left padding, on the theme's
+  `background`), a 20px chip with a 1px `accent` border, 5px radius, 6px side
+  padding, 11.5px `accent` text: "↻" alone, or "↻ <name>" (medium weight,
+  truncated, max 280px) while hovered, on the `hover` background. Only while
+  the pane's terminal sits at its shell with a session recorded on it.
+
+The floating block, used only when the layout has no pane header:
 
 - **Nothing**, while no terminal of the shown tab is at its shell with a
   recorded session (the mod draws an empty `div()` and Herdr hides the block).
@@ -52,6 +62,23 @@ on top of the terminal's right-click menu, and by `ccr`.
 
 ## Built from
 
+- `header/main.js` (copied by `install.sh` as the main of
+  `mods/claude-resume-header`): `import Base from "./base-main.js"` and
+  `class extends Base`, whose `render(cx)` calls `super.render(cx)` and, when
+  `props().terminal`'s terminal has `program.shell` and a `claude.session`
+  label, returns `h_flex().size_full()` of the base header (`flex_1`,
+  `min_w(0)`) and the chip's slot. The chip tracks `on_hover` in the instance
+  and stops `on_mouse_down` so it doesn't start a pane drag.
+- `install.sh` finds the header in the layout on screen: the tab block's
+  (`{"tab": "active"}`) `content.pane.header.content` `{mod, props}`. It
+  copies `mods/<mod>/` whole (minus dotfiles, `*.d.ts`, `jsconfig.json` and
+  `mod.json`), renames its `main.js` to `base-main.js`, adds `header/main.js`
+  as `main.js`, and sets the header content to `{"mod":
+  "claude-resume-header", "props": {...props, "claude-resume": {mod,
+  props}}}`. On a reinstall it rebuilds from `props["claude-resume"].mod`;
+  uninstalling puts `{mod, props}` back. With a header wrapped, it removes
+  the floating block; with no header, it adds the floating block.
+
 - Layout: in the tab block's (`{"tab": "active"}`) `floating` list,
   `{"id": "claude-resume", "content": {"mod": "claude-resume"}, "edge":
   "bottom", "align": "end"}`.
@@ -85,6 +112,15 @@ on top of the terminal's right-click menu, and by `ccr`.
   2>/dev/null || true`.
 
 ## Watch out
+
+- A mod can't import another mod's files, nor reach them through a symlink
+  or a dynamic `import()`: the wrapped header must be a copy inside this
+  mod's folder. Its relative imports keep working because the whole folder
+  is copied; paths it gives as `mods/<its name>/...` (icons) still point at
+  the original, which stays installed.
+- Put the chip outside the base header, not inside it: the base header lays
+  out and hides its own hover buttons, and anything drawn over them would
+  cover them.
 
 - Don't resume on your own (for example with herdr-core's OSC 7577 resume
   command): reopening sessions unasked is intrusive. Offer, and let the
@@ -121,6 +157,10 @@ on top of the terminal's right-click menu, and by `ccr`.
   session in that terminal.
 - `cd` elsewhere and `ccr` still resumes it.
 - `claude -p "hi"` in that terminal doesn't change its labels.
+- On a layout with a pane header, after quitting Claude Code the pane's
+  header shows the ↻ to the right of its own buttons (which still show on
+  hover); hovering it shows the session's name, clicking it resumes the
+  session. `--uninstall` puts the original header back in the layout.
 - Right-clicking that terminal at its shell shows "Resume: <name>" above
   Herdr's usual items, which still work.
 - `install.sh --uninstall` removes the block, the menu and the layout's

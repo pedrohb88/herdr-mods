@@ -40,9 +40,11 @@ its own mod.
   offers for composition: a block, a floating block, a pane, a dialog. Don't
   ship a copy of one of Herdr's own mods with a change: it drifts from
   Herdr's. When an item must live inside one of them (the terminal menu
-  replaces Herdr's whole menu), ship the change as a patch that
-  `install.sh` applies to the person's installed copy, refusing cleanly when
-  it no longer fits (see `claude-resume/menu-patch.py`).
+  replaces Herdr's whole menu; a pane header is one mod), build it at
+  install time from the person's installed copy: patch it, refusing cleanly
+  when it no longer fits (`claude-resume/menu-patch.py`), or copy it whole
+  and wrap its class (`claude-resume/header/`). Record what was replaced so
+  `--uninstall` puts it back.
 - **Theme colors** from `theme()`, so it follows light and dark.
 - **Say what it touches.** The README says whether the mod reaches the
   network, runs programs (`exec`, `hc`) or reads or writes files outside its

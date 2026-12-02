@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Installs claude-resume into the Herdr desktop app (Linux and macOS).
 #
-#   ./install.sh               copy the mod and put its floating block over
-#                              the tab area of the layout on screen, build
+#   ./install.sh               on the layout on screen: wrap its pane header
+#                              in claude-resume-header (a ↻ beside the header's
+#                              own buttons), or, with no pane header, add the
+#                              floating block over the tab area; build
 #                              claude-resume-menu (Herdr's terminal menu with a
-#                              Resume item) and make it the layout's terminal
-#                              menu, install `ccr` and the hook script, and
-#                              register the hook in Claude Code's settings
+#                              Resume item) and make it the terminal menu;
+#                              install `ccr` and the hook script, and register
+#                              the hook in Claude Code's settings
 #   ./install.sh --uninstall   undo all of that (labels already written on
 #                              terminals stay; they're harmless)
 #
@@ -18,7 +20,7 @@
 # CLAUDE_CONFIG_DIR (default ~/.claude) is Claude Code's settings folder.
 set -euo pipefail
 
-usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; }
 case "${1:-}" in
   "" | --uninstall) ;;
   -h | --help) usage; exit 0 ;;
@@ -31,6 +33,7 @@ bin=${BIN_DIR:-$HOME/.local/bin}
 claude_settings=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json
 mod=claude-resume
 menu=claude-resume-menu
+header=claude-resume-header
 float='{"id": "claude-resume", "content": {"mod": "claude-resume"}, "edge": "bottom", "align": "end"}'
 hook=$bin/herdr-claude-session
 
@@ -42,7 +45,7 @@ python3 -c 'import json' 2>/dev/null || die "python3 is needed to edit the layou
 herdr-app status >/dev/null 2>&1 || die "open the Herdr app first"
 
 # Ours: installed by this script, or a file whose header names it.
-ours_mod() { [ -f "$1/.claude-resume" ] || head -n 1 "$1/main.js" 2>/dev/null | grep -q -E '^// claude-resume(-menu)?:'; }
+ours_mod() { [ -f "$1/.claude-resume" ] || head -n 1 "$1/main.js" 2>/dev/null | grep -q -E '^// claude-resume(-menu|-header)?:'; }
 ours_script() { sed -n 2p "$1" 2>/dev/null | grep -q -E '^# (ccr|herdr-claude-session):'; }
 
 # Edits a JSON file with a Python snippet that gets `d` and the arguments.
@@ -87,6 +90,10 @@ def floats(n):
     yield n
     for c in n.get("children", []):
         yield from floats(c)
+def header_of(n):
+    # the pane header content of the tab block, or None
+    h = ((n or {}).get("content") or {}).get("pane", {}).get("header")
+    return h.get("content") if isinstance(h, dict) else None
 '
 
 # Claude Code hooks: one entry per event, recognized by the script's path.
@@ -111,9 +118,17 @@ for n in floats(root):
 if d.get("terminal_menu") == "claude-resume-menu":
     del d["terminal_menu"]
     changed = True
-result = "removed" if changed else ""
+c = header_of(tab_block(root))
+if c and c.get("mod") == "claude-resume-header":
+    was = (c.get("props") or {}).get("claude-resume") or {}
+    c.clear()
+    c["mod"] = was.get("mod") or "pane"
+    if was.get("props") is not None:
+        c["props"] = was["props"]
+    changed = True
+result = "restored" if changed else ""
 ')
-    [ -z "$r" ] || say "layout $(basename "$f" .json): floating block and terminal menu removed"
+    [ -z "$r" ] || say "layout $(basename "$f" .json): header, floating block and terminal menu restored"
   done
   r=$(edit_json "$claude_settings" "$hooks"'
 h = d.get("hooks", {})
@@ -132,7 +147,7 @@ result = "removed" if changed else "none of ours"
       if ours_script "$bin/$s"; then rm -f "$bin/$s"; say "$bin/$s removed"; else say "$bin/$s is not ours; left alone"; fi
     fi
   done
-  for m in "$mod" "$menu"; do
+  for m in "$mod" "$menu" "$header"; do
     if [ -e "$home/mods/$m" ]; then
       if ours_mod "$home/mods/$m"; then rm -rf "${home:?}/mods/$m"; say "mod $m removed"; else say "$home/mods/$m is not ours; left alone"; fi
     fi
@@ -158,7 +173,7 @@ case ":$PATH:" in *":$bin:"*) ;; *) say "note: $bin is not on your PATH; add it 
 # 2. The mods, checked before anything else changes.
 stage=$home/mods/.$mod.new
 rm -rf "$stage"
-for m in "$mod" "$menu"; do
+for m in "$mod" "$menu" "$header"; do
   [ ! -e "$home/mods/$m" ] || ours_mod "$home/mods/$m" || { rm -rf "$stage"; die "$home/mods/$m exists and is not ours; move it away first"; }
 done
 mkdir -p "$stage/$mod"
@@ -182,6 +197,36 @@ else
   say "couldn't add Resume to Herdr's menu; keeping Herdr's menu (the floating block and ccr still work)"
 fi
 
+# The pane header: the one the layout uses (or used, before this wrapped it),
+# copied whole as base-main.js and its files, wrapped by header/main.js.
+# No pane header in the layout: the floating block takes its place.
+base=$(edit_json "$layout_file" "$tree"'
+c = header_of(tab_block(root))
+if c and c.get("mod") == "claude-resume-header":
+    c = (c.get("props") or {}).get("claude-resume") or {}
+result = (c or {}).get("mod") or ""
+')
+with_header=0
+if [ -n "$base" ]; then
+  if [ -f "$home/mods/$base/main.js" ]; then
+    mkdir -p "$stage/$header"
+    (cd "$home/mods/$base" && find . -type f ! -name '.*' ! -name '*.d.ts' ! -name 'jsconfig.json' ! -name 'mod.json' -print0 |
+      while IFS= read -r -d '' f; do mkdir -p "$stage/$header/$(dirname "$f")"; cp "$f" "$stage/$header/$f"; done)
+    mv "$stage/$header/main.js" "$stage/$header/base-main.js"
+    cp "$here/header/main.js" "$stage/$header/main.js"
+    printf '%s\n' '{ "place": "none", "title": "Pane header (claude-resume)" }' > "$stage/$header/mod.json"
+    echo "Built by claude-resume/install.sh around mods/$base" > "$stage/$header/.claude-resume"
+    if herdr-app check "$stage/$header"; then
+      with_header=1
+    else
+      rm -rf "${stage:?}/$header"
+      say "couldn't wrap the pane header ($base); using the floating block instead"
+    fi
+  else
+    say "the layout's pane header mod ($base) isn't installed; using the floating block instead"
+  fi
+fi
+
 for s in ccr herdr-claude-session; do
   install -m 755 "$here/bin/$s" "$bin/$s"
 done
@@ -195,25 +240,55 @@ if [ "$with_menu" = 1 ]; then
   mv "$stage/$menu" "$home/mods/$menu"
   say "terminal menu built in $home/mods/$menu"
 fi
+if [ "$with_header" = 1 ]; then
+  rm -rf "${home:?}/mods/$header"
+  mv "$stage/$header" "$home/mods/$header"
+  say "pane header built in $home/mods/$header around $base"
+fi
 rmdir "$stage"
 
 stamp=$(mktemp)
 trap 'rm -f "$stamp"' EXIT
 
-# 3. The floating block, over the tab area.
+# 3. The layout: the wrapped header (and no floating block), or the floating
+#    block over the tab area; and the terminal menu.
 r=$(edit_json "$layout_file" "$tree"'
 block = json.loads(args[0])
 mine = [x for n in floats(root) for x in n.get("floating", []) if x.get("id") == "claude-resume"]
-if mine:
-    result = "already there" if (mine[0].get("content") or {}).get("mod") == "claude-resume" else "CLASH"
-else:
-    n = tab_block(root)
-    if not n:
-        result = "NO_TABS"
+n = tab_block(root)
+if mine and (mine[0].get("content") or {}).get("mod") != "claude-resume":
+    result = "CLASH"
+elif not n:
+    result = "NO_TABS"
+elif args[2] == "1":
+    c = header_of(n)
+    if c.get("mod") == "claude-resume-header":
+        result = "header already wrapped"
     else:
-        n.setdefault("floating", []).append(block)
+        was = {"mod": c.get("mod")}
+        if "props" in c:
+            was["props"] = c["props"]
+        props = dict(c.get("props") or {})
+        props["claude-resume"] = was
+        c.clear()
+        c["mod"] = "claude-resume-header"
+        c["props"] = props
         changed = True
-        result = "added over the tab area"
+        result = "header " + str(was["mod"]) + " wrapped"
+    for x in floats(root):
+        fl = x.get("floating")
+        if fl and any((y.get("content") or {}).get("mod") == "claude-resume" for y in fl):
+            keep = [y for y in fl if (y.get("content") or {}).get("mod") != "claude-resume"]
+            if keep: x["floating"] = keep
+            else: del x["floating"]
+            changed = True
+            result += "; floating block removed"
+elif mine:
+    result = "floating block already there"
+else:
+    n.setdefault("floating", []).append(block)
+    changed = True
+    result = "floating block added over the tab area"
 tm = d.get("terminal_menu")
 if result not in ("CLASH", "NO_TABS") and args[1] == "1":
     if tm in (None, "menu"):
@@ -222,13 +297,13 @@ if result not in ("CLASH", "NO_TABS") and args[1] == "1":
         result += "; terminal menu set"
     elif tm != "claude-resume-menu":
         result += "; terminal menu left as " + tm + " (yours): set \"terminal_menu\": \"claude-resume-menu\" to use ours"
-' "$float" "$with_menu")
+' "$float" "$with_menu" "$with_header")
 case $r in
   CLASH) die "layout $layout has a floating block with id claude-resume showing something else; rename it and run this again" ;;
   NO_TABS) die "layout $layout has no tab block ({\"tab\": \"active\"}); add this to the \"floating\" list of the node you want it over:
   $float" ;;
 esac
-say "layout $layout: floating block $r"
+say "layout $layout: $r"
 
 # 4. The hook, in Claude Code's settings.
 r=$(edit_json "$claude_settings" "$hooks"'
